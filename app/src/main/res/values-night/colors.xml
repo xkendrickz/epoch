@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core palette -->
+    <color name="bg_dark">#060B16</color>
+    <color name="surface">#0E1728</color>
+    <color name="surface_elevated">#18253D</color>
+    <color name="card_bg">#111D34</color>
+    <color name="divider">#1A273D</color>
+
+    <!-- Accent — electric teal -->
+    <color name="accent">#4EEFC8</color>
+    <color name="accent_dim">#0C3D30</color>
+    <color name="accent_glow">#1A5C48</color>
+
+    <!-- State colors -->
+    <color name="pause_color">#FCD34D</color>
+    <color name="pause_dim">#3D2F08</color>
+    <color name="danger">#F87171</color>
+    <color name="danger_dim">#3D1010</color>
+
+    <!-- Text -->
+    <color name="text_primary">#EDF2FF</color>
+    <color name="text_secondary">#6B82A8</color>
+    <color name="text_hint">#2E3E58</color>
+
+    <!-- Button tints (used via ColorStateList refs in code) -->
+    <color name="btn_pause_tint">#1A273D</color>
+    <color name="btn_resume_tint">#3D2F08</color>
+    <color name="btn_restart_tint">#1F1018</color>
+    <color name="btn_start_tint">#0C3D30</color>
+
+    <!-- Material required -->
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+</resources>

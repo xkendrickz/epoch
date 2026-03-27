@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ring -->
+    <path
+        android:strokeColor="#4EEFC8"
+        android:strokeWidth="4"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z"/>
+    <!-- Clock hands -->
+    <path
+        android:fillColor="#4EEFC8"
+        android:pathData="M56,30h-4v26l14,8.5 2,-3.5 -12,-7.3z"/>
+</vector>
