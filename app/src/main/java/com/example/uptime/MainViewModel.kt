@@ -141,51 +141,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.saveEvents(list)
     }
 
-    fun restoreEvent(restored: TimerEvent) {
-        val list = (_events.value ?: mutableListOf()).toMutableList()
-        if (list.none { it.id == restored.id }) {
-            list.add(restored)
-            list.sortBy { it.timestamp }
-            _events.value = list
-            prefs.saveEvents(list)
-            if (_isPaused.value != true) startTicking() else refreshDisplay()
+    /** Deletes an entry and returns what [restoreEvent] needs to undo it, or null if it isn't there. */
+    fun deleteEvent(eventId: String): RemovedEntry? {
+        val (state, removed) = currentState().remove(eventId) ?: return null
+        applyState(state)
+        return removed
+    }
+
+    fun restoreEvent(removed: RemovedEntry) = applyState(currentState().restore(removed))
+
+    private fun currentState() =
+        TimerState(_events.value ?: emptyList(), totalPausedMs, pausedAt)
+
+    /** Saves and shows a state whose entries or pause state changed together. */
+    private fun applyState(state: TimerState) {
+        tickJob?.cancel()
+        totalPausedMs = state.totalPausedMs
+        pausedAt = state.pausedAt
+        _events.value = state.events.toMutableList()
+        _isPaused.value = state.pausedAt != null
+
+        prefs.saveEvents(state.events)
+        prefs.savePauseState(state.pausedAt ?: 0L, state.totalPausedMs)
+
+        when {
+            state.events.isEmpty() -> clearDisplay()
+            state.pausedAt != null -> refreshDisplay()
+            else                   -> startTicking()
         }
     }
 
-    fun deleteEvent(eventId: String) {
-        val list = (_events.value ?: mutableListOf()).toMutableList()
-        val isDeletingNewest = list.isNotEmpty() && list.last().id == eventId
-        list.removeAll { it.id == eventId }
-
-        if (isDeletingNewest && list.isNotEmpty()) {
-            val newlyActive = list.last()
-            totalPausedMs = newlyActive.pausedMs
-            pausedAt = null
-            _isPaused.value = false
-            prefs.saveTotalPausedMs(totalPausedMs)
-            prefs.clearPauseState()
-            list[list.lastIndex] = newlyActive.copy(pausedMs = 0L)
-        }
-
-        _events.value = list
-        prefs.saveEvents(list)
-
-        if (list.isEmpty()) {
-            tickJob?.cancel()
-            totalPausedMs = 0L
-            pausedAt = null
-            _isPaused.value = false
-            _hms.value = "00:00:00"
-            _ymd.value = ""
-            _seconds.value = 0L
-            _displayParts.value = TimeFormatter.DisplayTimeParts("0m", "", "00s")
-            _homeStats.value = null
-            lastTotalDays = -1
-            prefs.saveTotalPausedMs(0L)
-            prefs.clearPauseState()
-        } else {
-            refreshDisplay()
-        }
+    private fun clearDisplay() {
+        _hms.value = "00:00:00"
+        _ymd.value = ""
+        _seconds.value = 0L
+        _displayParts.value = TimeFormatter.DisplayTimeParts("0m", "", "00s")
+        _homeStats.value = null
+        lastTotalDays = -1
     }
 
     private fun refreshDisplay() {

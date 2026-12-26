@@ -80,12 +80,9 @@ class MainActivity : AppCompatActivity() {
         } else if (result.resultCode == EditEventActivity.RESULT_DELETE) {
             val deleteId = result.data?.getStringExtra(EditEventActivity.EXTRA_DELETE_ID)
             if (!deleteId.isNullOrEmpty()) {
-                val eventToDelete = vm.events.value?.firstOrNull { it.id == deleteId }
-                if (eventToDelete != null) {
-                    val copy = eventToDelete.copy()
-                    vm.deleteEvent(deleteId)
+                vm.deleteEvent(deleteId)?.let { removed ->
                     Snackbar.make(rootView, "Entry removed", Snackbar.LENGTH_LONG)
-                        .setAction("UNDO") { vm.restoreEvent(copy) }
+                        .setAction("UNDO") { vm.restoreEvent(removed) }
                         .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
                         .show()
                 }
