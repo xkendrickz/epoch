@@ -1,5 +1,9 @@
 package com.example.uptime.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,10 +25,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.compose.serialization.serializers.SnapshotStateListSerializer
+import com.example.uptime.domain.TimerEvent
 import com.example.uptime.ui.edit.EditScreen
-import com.example.uptime.ui.history.HistoryScreen
 import com.example.uptime.ui.home.HomeScreen
 import com.example.uptime.ui.insights.InsightsScreen
+import com.example.uptime.ui.log.LogScreen
 import com.example.uptime.ui.theme.AppTheme
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.SerialName
@@ -32,9 +38,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 private sealed interface Screen {
     @Serializable @SerialName("home") data object Home : Screen
-    @Serializable @SerialName("history") data object History : Screen
+    @Serializable @SerialName("log") data object Log : Screen
     @Serializable @SerialName("insights") data object Insights : Screen
     @Serializable @SerialName("edit") data class Edit(val eventId: String) : Screen
+    @Serializable @SerialName("add") data object Add : Screen
 }
 
 /** Connects the screens to the view model and to each other. The screens know about neither. */
@@ -55,7 +62,7 @@ fun AppNavigation(viewModel: TimerViewModel) {
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collectLatest { message ->
-            val result = snackbar.showSnackbar(message.text, "UNDO", duration = SnackbarDuration.Long)
+            val result = snackbar.showSnackbar(message.text, "Undo", duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) message.undo()
         }
     }
@@ -68,25 +75,48 @@ fun AppNavigation(viewModel: TimerViewModel) {
                 entry<Screen.Home> {
                     val home by viewModel.home.collectAsStateWithLifecycle()
                     val clock = viewModel.clock.collectAsStateWithLifecycle()
+                    val justRestarted by viewModel.justRestarted.collectAsStateWithLifecycle()
                     HomeScreen(
                         home = home,
                         clock = { clock.value },
-                        onStart = viewModel::start,
+                        justRestarted = justRestarted,
                         onRestart = viewModel::restart,
-                        onTogglePause = viewModel::togglePause,
-                        onToggleTheme = viewModel::toggleTheme,
+                        onUndo = viewModel::undoRestart,
+                        onRestartedMinutesAgo = viewModel::restartedMinutesAgo,
+                        onRestartedAt = viewModel::restartedAt,
                         onOpenInsights = { open(Screen.Insights) },
-                        onOpenHistory = { open(Screen.History) },
+                        onOpenLog = { open(Screen.Log) }
+                    )
+                }
+                entry<Screen.Log> { key ->
+                    val home by viewModel.home.collectAsStateWithLifecycle()
+                    val clock = viewModel.clock.collectAsStateWithLifecycle()
+                    val rows by viewModel.log.collectAsStateWithLifecycle(null)
+                    LogScreen(
+                        home = home,
+                        clock = { clock.value },
+                        rows = rows,
+                        onBack = { close(key) },
+                        onAdd = { open(Screen.Add) },
+                        onTogglePause = viewModel::togglePause,
                         onOpenEntry = { open(Screen.Edit(it)) }
                     )
                 }
-                entry<Screen.History> { key ->
-                    val rows by viewModel.history.collectAsStateWithLifecycle(null)
-                    HistoryScreen(rows, onBack = { close(key) }, onOpenEntry = { open(Screen.Edit(it)) })
-                }
                 entry<Screen.Insights> { key ->
-                    val insights by viewModel.insights.collectAsStateWithLifecycle(InsightsUiState.Loading)
-                    InsightsScreen(insights, onBack = { close(key) })
+                    val report by viewModel.insights.collectAsStateWithLifecycle(null)
+                    val targetDays by viewModel.targetDays.collectAsStateWithLifecycle()
+                    val askToNotify = rememberLauncherForActivityResult(RequestPermission()) {}
+                    InsightsScreen(
+                        report = report,
+                        targetDays = targetDays,
+                        onSetTarget = { days ->
+                            viewModel.setTarget(days)
+                            if (days > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onBack = { close(key) }
+                    )
                 }
                 entry<Screen.Edit> { key ->
                     val event = remember(key) { viewModel.findEvent(key.eventId) }
@@ -94,7 +124,8 @@ fun AppNavigation(viewModel: TimerViewModel) {
                         LaunchedEffect(key) { close(key) }
                     } else {
                         EditScreen(
-                            event = event,
+                            title = if (event.type == TimerEvent.EventType.STARTED) "Edit start" else "Edit restart",
+                            timestamp = event.timestamp,
                             onSave = { timestamp ->
                                 viewModel.moveEvent(event.id, timestamp).also { if (it == null) close(key) }
                             },
@@ -102,9 +133,18 @@ fun AppNavigation(viewModel: TimerViewModel) {
                                 close(key)
                                 viewModel.deleteEvent(event.id)
                             },
-                            onCancel = { close(key) }
+                            onBack = { close(key) }
                         )
                     }
+                }
+                entry<Screen.Add> { key ->
+                    EditScreen(
+                        title = "Add missed restart",
+                        timestamp = rememberSaveable { System.currentTimeMillis() },
+                        onSave = { timestamp -> viewModel.addEvent(timestamp).also { if (it == null) close(key) } },
+                        onDelete = null,
+                        onBack = { close(key) }
+                    )
                 }
             }
         )

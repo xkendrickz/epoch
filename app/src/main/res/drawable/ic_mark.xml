@@ -1,0 +1,23 @@
+<!-- The dial, noon mark and hand in one color, for Quick Settings and notifications. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="132"
+    android:viewportHeight="132">
+    <group
+        android:translateX="66"
+        android:translateY="74">
+        <path
+            android:pathData="M0,-44A44,44 0,1 1,-44 0"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="12" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M-12,-74H12L0,-56z" />
+        <path
+            android:pathData="M-22,0H-58"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="12" />
+    </group>
+</vector>

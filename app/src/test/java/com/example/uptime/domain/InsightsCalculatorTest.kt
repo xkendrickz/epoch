@@ -1,136 +1,66 @@
 package com.example.uptime.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 class InsightsCalculatorTest {
 
-    private fun millisOf(year: Int, month: Int, day: Int, hour: Int = 12, minute: Int = 0): Long {
-        return LocalDateTime.of(year, month, day, hour, minute)
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
+    private val now = LocalDateTime.of(2026, 6, 30, 20, 0)
+
+    private fun millis(time: LocalDateTime) = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** One entry for each number of days ago, all at [hour]. */
+    private fun report(daysAgo: List<Int>, hour: (Int) -> Int = { 18 }): InsightsCalculator.Report {
+        val times = daysAgo.sortedDescending().map { millis(now.minusDays(it.toLong()).withHour(hour(it))) }
+        val state = times.drop(1).fold(TimerState(emptyList()).start(times.first())) { state, time -> state.restart(time) }
+        return InsightsCalculator.report(state, millis(now))
     }
 
     @Test
-    fun `calculateReport computes direction, gaps, and odds ladder`() {
-        val nowMs = millisOf(2026, 10, 1)
-
-        val events = mutableListOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = nowMs - 70L * 24 * 3600 * 1000)
-        )
-        for (i in 1..15) {
-            events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = nowMs - (60 - i * 3) * 24L * 3600 * 1000))
-        }
-
-        val report = InsightsCalculator.calculateReport(events, nowMs = nowMs)
-
-        assertEquals(15, report.totalEvents)
-        assertTrue(report.direction.hasEnoughData)
-        assertTrue(report.gaps.oddsRows.size == 3)
-        assertEquals("24h", report.gaps.oddsRows[0].label)
+    fun `runs that get longer`() {
+        // Every second day until four weeks ago, then every fourth day
+        val report = report((28..70 step 2) + (0..24 step 4))
+        assertEquals("Your runs are getting longer", report.headline)
+        assertEquals("1.8 restarts a week lately, 3.5 before that", report.weeks.title)
+        assertEquals(11, report.weeks.counts.size)
     }
 
     @Test
-    fun `timing grid model enforces 10 event threshold for takeaway`() {
-        val events = listOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = millisOf(2026, 9, 1)),
-            TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = millisOf(2026, 9, 2)),
-            TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = millisOf(2026, 9, 3))
-        )
-
-        val report = InsightsCalculator.calculateReport(events, nowMs = millisOf(2026, 9, 4))
-
-        assertFalse(report.timing.hasEnoughData)
-        assertTrue(report.timing.takeawayText.contains("2 of 10 events recorded"))
+    fun `runs that get shorter or stay the same`() {
+        assertEquals("Your runs are getting shorter", report((28..70 step 4) + (0..26 step 2)).headline)
+        assertEquals("Your runs are holding steady", report((0..70 step 2).toList()).headline)
     }
 
     @Test
-    fun `gaps model requires 4 gaps per window to compare and show up from`() {
-        val nowMs = millisOf(2026, 10, 1)
-        val events = mutableListOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = nowMs - 50L * 24 * 3600 * 1000)
-        )
-        for (i in 1..5) {
-            events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = nowMs - (50 - i * 4) * 24L * 3600 * 1000))
-        }
-        events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = nowMs - 10L * 24 * 3600 * 1000))
-        events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = nowMs - 5L * 24 * 3600 * 1000))
+    fun `makes no claims from a few restarts`() {
+        val first = report(listOf(2))
+        assertEquals("Your first run is under way", first.headline)
+        assertNull(first.comparison)
+        assertEquals("0 restarts in the last 7 days", first.weeks.title)
 
-        val report = InsightsCalculator.calculateReport(events, nowMs = nowMs)
-
-        assertEquals(null, report.gaps.priorMedianGapMs)
-        assertFalse(report.gaps.takeawayText.contains("up from"))
+        val few = report(listOf(9, 6, 2))
+        assertEquals("A typical run is 3d 12h", few.headline)
+        assertEquals("2 restarts in the last 7 days", few.weeks.title)
+        assertEquals("When you restart", few.hours.title)
+        assertEquals(emptySet<Int>(), few.hours.peak)
     }
 
     @Test
-    fun `timing takeaway names window only when at least 40 percent`() {
-        val nowMs = millisOf(2026, 10, 1)
-        val events = mutableListOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = nowMs - 20L * 24 * 3600 * 1000)
-        )
-        for (i in 0 until 12) {
-            val hour = (i % 4) * 6 + 1
-            events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = millisOf(2026, 9, 15 + i / 4, hour)))
-        }
-
-        val report = InsightsCalculator.calculateReport(events, nowMs = nowMs)
-
-        assertTrue(report.timing.hasEnoughData)
-        assertEquals("Events are spread across different times of day.", report.timing.takeawayText)
+    fun `compares the current run with the finished ones`() {
+        assertEquals("This run is longer than 2 of 3", report(listOf(12, 11, 10, 3)).comparison?.title)
+        assertEquals("This is your longest run yet", report(listOf(12, 11, 10, 9)).comparison?.title)
     }
 
     @Test
-    fun `calculateReport with 0 events`() {
-        val report = InsightsCalculator.calculateReport(emptyList(), nowMs = millisOf(2026, 10, 1))
-        assertEquals(0, report.totalEvents)
-        assertEquals("No events recorded", report.sinceDateLabel)
-        assertFalse(report.direction.hasEnoughData)
-        assertFalse(report.timing.hasEnoughData)
-    }
+    fun `finds the time of day only when one stands out`() {
+        val evenings = report((0..20).toList()) { if (it % 4 == 0) 9 else 18 }
+        assertEquals(20, evenings.hours.counts.sum())
+        assertEquals("15 of 20 restarts were between 15:00 and 19:00", evenings.hours.title)
 
-    @Test
-    fun `calculateReport with 1 event`() {
-        val events = listOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = millisOf(2026, 9, 1))
-        )
-        val report = InsightsCalculator.calculateReport(events, nowMs = millisOf(2026, 9, 2))
-        assertEquals(0, report.totalEvents)
-        assertFalse(report.direction.hasEnoughData)
-        assertEquals("First session in progress.", report.gaps.takeawayText)
-        assertFalse(report.timing.hasEnoughData)
-    }
-
-    @Test
-    fun `calculateReport with 3 events`() {
-        val events = listOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = millisOf(2026, 9, 1)),
-            TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = millisOf(2026, 9, 2)),
-            TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = millisOf(2026, 9, 3))
-        )
-        val report = InsightsCalculator.calculateReport(events, nowMs = millisOf(2026, 9, 4))
-        assertEquals(2, report.totalEvents)
-        assertFalse(report.direction.hasEnoughData)
-        assertEquals("Median gap is 1d.", report.gaps.takeawayText)
-        assertFalse(report.timing.hasEnoughData)
-    }
-
-    @Test
-    fun `calculateReport with 8+ weeks data enables direction step lines`() {
-        val nowMs = millisOf(2026, 10, 1)
-        val events = mutableListOf(
-            TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = nowMs - 60L * 24 * 3600 * 1000)
-        )
-        for (i in 1..20) {
-            events.add(TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = nowMs - (60 - i * 3) * 24L * 3600 * 1000))
-        }
-        val report = InsightsCalculator.calculateReport(events, nowMs = nowMs)
-        assertTrue(report.direction.hasEnoughData)
-        assertTrue(report.direction.last4WeeksAvg > 0)
-        assertTrue(report.direction.prior4WeeksAvg > 0)
+        val spread = report((1..48).toList()) { it % 24 }
+        assertEquals("Your restarts are spread through the day", spread.hours.title)
     }
 }

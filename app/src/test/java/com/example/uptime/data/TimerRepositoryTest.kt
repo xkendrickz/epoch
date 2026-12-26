@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.uptime.domain.TimerEvent
 import com.example.uptime.domain.TimerState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,5 +96,68 @@ class TimerRepositoryTest {
         repository.update { it.start(now = 1_000) }
 
         assertEquals("not json", prefs.getString("events_unreadable_backup", null))
+    }
+
+    @Test
+    fun `a restart can be undone exactly, even after the app was closed`() {
+        val first = TimerRepository(prefs)
+        first.update { it.start(now = 0).pause(now = 50_000) }
+        val before = first.state.value
+        first.restart(now = 90_000)
+        assertEquals(40_000, first.state.value.events[0].pausedMs)
+
+        val second = TimerRepository(prefs)
+        second.undoRestart()
+        assertEquals(before, second.state.value)
+        assertNull(second.lastRestart.value)
+    }
+
+    @Test
+    fun `a double tap restarts once`() {
+        val timer = TimerRepository(prefs)
+        timer.update { it.start(now = 0) }
+        timer.restart(now = 90_000)
+        timer.restart(now = 90_400)
+        assertEquals(2, timer.state.value.events.size)
+        timer.restart(now = 95_000)
+        assertEquals(3, timer.state.value.events.size)
+    }
+
+    @Test
+    fun `a restart can be moved earlier and still be undone`() {
+        val timer = TimerRepository(prefs)
+        timer.update { it.start(now = 0) }
+        val before = timer.state.value
+        timer.restart(now = 900_000)
+
+        assertTrue(timer.moveLastRestart(600_000))
+        assertTrue(timer.moveLastRestart(300_000))
+        assertEquals(listOf(0L, 300_000L), timer.state.value.events.map { it.timestamp })
+        assertFalse(timer.moveLastRestart(0))
+        assertFalse(timer.moveLastRestart(900_001))
+
+        timer.undoRestart()
+        assertEquals(before, timer.state.value)
+    }
+
+    @Test
+    fun `deleting the restart leaves nothing to undo`() {
+        val timer = TimerRepository(prefs)
+        timer.update { it.start(now = 0) }
+        timer.restart(now = 90_000)
+        timer.update { it.remove(it.events.last().id)!!.first }
+        val after = timer.state.value
+        timer.undoRestart()
+        assertEquals(after, timer.state.value)
+    }
+
+    @Test
+    fun `tells about changes only when something changed`() {
+        var changes = 0
+        val timer = TimerRepository(prefs) { changes++ }
+        timer.update { it.start(now = 0) }
+        timer.update { it }
+        timer.restart(now = 90_000)
+        assertEquals(2, changes)
     }
 }

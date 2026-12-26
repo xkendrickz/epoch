@@ -5,100 +5,44 @@ import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/**
- * Unit tests for [TimeFormatter].
- *
- * Timestamps are built from [LocalDateTime] via the system default zone — exactly what the
- * production code does when it converts back with `LocalDateTime.ofInstant(instant, ZoneId.systemDefault())`.
- * Building inputs the same way keeps these tests correct under whatever timezone the JVM
- * running them happens to use, without needing to hardcode a zone.
- */
 class TimeFormatterTest {
 
-    private fun millisOf(dt: LocalDateTime): Long =
-        dt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val noon = LocalDateTime.of(2026, 6, 1, 12, 0)
 
-    // ── parse() guard ──────────────────────────────────────────────────────
+    private fun millis(time: LocalDateTime) = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private fun elapsed(until: LocalDateTime) = TimeFormatter.elapsed(millis(noon), millis(until)).let { it.big to it.small }
 
     @Test
-    fun `same instant is all zero`() {
-        val t = millisOf(LocalDateTime.of(2026, 6, 1, 12, 0, 0))
-        val p = TimeFormatter.parse(t, t)
-        assertEquals(TimeFormatter.ParsedTime(0, 0, 0, 0L, 0L, 0L), p)
+    fun `elapsed time shows two steps of detail`() {
+        assertEquals("0m" to "45s", elapsed(noon.plusSeconds(45)))
+        assertEquals("59m" to "59s", elapsed(noon.plusSeconds(3599)))
+        assertEquals("1h" to "00m", elapsed(noon.plusHours(1)))
+        assertEquals("23h" to "59m", elapsed(noon.plusDays(1).minusSeconds(1)))
+        assertEquals("1d" to "0h 00m", elapsed(noon.plusDays(1)))
+        assertEquals("92d" to "14h 06m", elapsed(noon.plusMonths(3).plusHours(14).plusMinutes(6)))
     }
 
     @Test
-    fun `now before start is treated as zero, not negative`() {
-        val start = millisOf(LocalDateTime.of(2026, 6, 1, 12, 0, 0))
-        val earlier = millisOf(LocalDateTime.of(2026, 5, 1, 12, 0, 0))
-        val p = TimeFormatter.parse(start, earlier)
-        assertEquals(TimeFormatter.ParsedTime(0, 0, 0, 0L, 0L, 0L), p)
-    }
-
-    // ── Sub-day formatting ─────────────────────────────────────────────────
-
-    @Test
-    fun `sub-minute duration formats as seconds only`() {
-        val start = millisOf(LocalDateTime.of(2026, 6, 1, 12, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 6, 1, 12, 0, 45))
-        assertEquals("00:00:45", TimeFormatter.formatHMS(start, now))
-        assertEquals("", TimeFormatter.formatYMD(start, now))
+    fun `a start in the future counts as nothing`() {
+        assertEquals("0m" to "00s", elapsed(noon.minusHours(3)))
     }
 
     @Test
-    fun `just under one day stays at zero days`() {
-        // A naive "did the calendar date change" check would wrongly call this 1 day.
-        val start = millisOf(LocalDateTime.of(2026, 6, 1, 0, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 6, 1, 23, 59, 59))
-        assertEquals("23:59:59", TimeFormatter.format(start, now))
-        assertEquals("", TimeFormatter.formatYMD(start, now))
-    }
-
-    // ── Day / month / year boundaries ──────────────────────────────────────
-
-    @Test
-    fun `exactly 24 hours rolls over to one day`() {
-        val start = millisOf(LocalDateTime.of(2026, 6, 1, 0, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 6, 2, 0, 0, 0))
-        assertEquals("1D 00:00:00", TimeFormatter.format(start, now))
-        assertEquals("", TimeFormatter.formatYMD(start, now))
+    fun `durations leave out a second unit of zero`() {
+        assertEquals("0m", TimeFormatter.duration(59_000))
+        assertEquals("5h 20m", TimeFormatter.duration(320 * 60_000L))
+        assertEquals("5h", TimeFormatter.duration(300 * 60_000L))
+        assertEquals("3d", TimeFormatter.duration(72 * 3_600_000L))
+        assertEquals("3d 14h", TimeFormatter.duration(86 * 3_600_000L))
     }
 
     @Test
-    fun `end-of-month clamping, Jan 31 to Mar 1`() {
-        // 2026 is not a leap year, so Feb has 28 days: +1 month from Jan 31 clamps to
-        // Feb 28, then +1 day reaches Mar 1 exactly.
-        val start = millisOf(LocalDateTime.of(2026, 1, 31, 0, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 3, 1, 0, 0, 0))
-        assertEquals("1M 1D 00:00:00", TimeFormatter.format(start, now))
-        assertEquals("1M", TimeFormatter.formatYMD(start, now))
-    }
-
-    @Test
-    fun `full year, months, days and time combine correctly`() {
-        val start = millisOf(LocalDateTime.of(2024, 3, 1, 0, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 5, 4, 6, 7, 8))
-        assertEquals("2Y 2M 3D 06:07:08", TimeFormatter.format(start, now))
-        assertEquals("2Y  2M", TimeFormatter.formatYMD(start, now))
-        assertEquals("06:07:08", TimeFormatter.formatHMS(start, now))
-    }
-
-    @Test
-    fun `formatHMS always returns only the clock portion`() {
-        val start = millisOf(LocalDateTime.of(2025, 1, 1, 0, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 6, 15, 9, 30, 5))
-        val p = TimeFormatter.parse(start, now)
-        assertEquals(
-            "%02d:%02d:%02d".format(p.hours, p.minutes, p.seconds),
-            TimeFormatter.formatHMS(start, now)
-        )
-    }
-
-    @Test
-    fun `formatTimeParts calculates exact total days across multi-month period`() {
-        val start = millisOf(LocalDateTime.of(2026, 7, 1, 12, 0, 0))
-        val now = millisOf(LocalDateTime.of(2026, 9, 1, 12, 0, 0))
-        val parts = TimeFormatter.formatTimeParts(start, now)
-        assertEquals("62d", parts.hero)
+    fun `the dial has noon at the top and runs clockwise`() {
+        fun angle(hour: Int) = TimeFormatter.dialAngle(millis(noon.withHour(hour)))
+        assertEquals(0f, angle(12), 0.01f)
+        assertEquals(90f, angle(18), 0.01f)
+        assertEquals(180f, angle(0), 0.01f)
+        assertEquals(270f, angle(6), 0.01f)
     }
 }

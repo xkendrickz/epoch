@@ -138,4 +138,42 @@ class TimerStateTest {
         assertEquals(MoveProblem.InFuture, state.checkMove("third", now + 1, now))
         assertEquals(150 * min, state.move("second", 150 * min).events[1].timestamp)
     }
+
+    @Test
+    fun `a missed restart splits the running session`() {
+        val state = TimerState(listOf(first, second), totalPausedMs = 5 * min).insert(150 * min)
+        assertEquals(listOf(0L, 100 * min, 150 * min), state.events.map { it.timestamp })
+        assertEquals(5 * min, state.events[1].pausedMs)
+        assertEquals(0L, state.totalPausedMs)
+    }
+
+    @Test
+    fun `a missed restart leaves a paused timer paused`() {
+        val paused = TimerState(listOf(first), pausedAt = 100 * min)
+        assertEquals(100 * min, paused.insert(50 * min).pausedAt)
+
+        val during = paused.insert(150 * min)
+        assertEquals(150 * min, during.pausedAt)
+        assertEquals(50 * min, during.events[0].pausedMs)
+    }
+
+    @Test
+    fun `a missed restart can go between or before the others`() {
+        val state = TimerState(listOf(second, third))
+        assertEquals(listOf("second", "third"), state.insert(150 * min).events.map { it.id }.filter { it.length < 10 })
+
+        val earlier = state.insert(0L)
+        assertEquals(
+            listOf(TimerEvent.EventType.STARTED, TimerEvent.EventType.RESTARTED, TimerEvent.EventType.RESTARTED),
+            earlier.events.map { it.type }
+        )
+    }
+
+    @Test
+    fun `a missed restart can't be in the future or at the same moment as another`() {
+        val state = TimerState(listOf(first, second))
+        assertEquals(MoveProblem.InFuture, state.checkInsert(201 * min, now = 200 * min))
+        assertEquals(MoveProblem.NotAfter(100 * min), state.checkInsert(100 * min, now = 200 * min))
+        assertNull(state.checkInsert(150 * min, now = 200 * min))
+    }
 }

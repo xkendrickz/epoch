@@ -3,8 +3,9 @@ package com.example.uptime.ui
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
-import com.example.uptime.data.ThemeRepository
+import com.example.uptime.data.TargetRepository
 import com.example.uptime.data.TimerRepository
+import com.example.uptime.domain.TimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,7 +46,7 @@ class TimerViewModelTest {
     private val viewModel by lazy {
         TimerViewModel(
             timer,
-            ThemeRepository(prefs),
+            TargetRepository(prefs),
             now = { wakeUps++; START + dispatcher.scheduler.currentTime },
             background = dispatcher
         )
@@ -60,6 +61,7 @@ class TimerViewModelTest {
     private fun CoroutineScope.showHome(): Job = launch {
         launch { viewModel.clock.collect {} }
         launch { viewModel.home.collect {} }
+        launch { viewModel.justRestarted.collect {} }
     }
 
     private fun wakeUpsDuring(millis: Long): Int {
@@ -75,15 +77,22 @@ class TimerViewModelTest {
         timer.update { it.start(START) }
         val screen = backgroundScope.showHome()
         assertEquals(61, wakeUpsDuring(60_000)) // 60 seconds and 1 minute
-        assertEquals("1m", viewModel.clock.value.hero)
+        assertEquals("1m", viewModel.clock.value.big)
 
         screen.cancel()
         assertEquals(0, wakeUpsDuring(24 * 3_600_000L))
 
         backgroundScope.showHome()
         runCurrent()
-        assertEquals("1d", viewModel.clock.value.hero)
-        assertEquals("00h 01m", viewModel.clock.value.mid)
+        assertEquals("1d", viewModel.clock.value.big)
+        assertEquals("0h 01m", viewModel.clock.value.small)
+    }
+
+    @Test
+    fun `wakes once a minute after the first hour`() = scope.runTest {
+        timer.update { it.start(START - 3_600_000) }
+        backgroundScope.showHome()
+        assertEquals(20, wakeUpsDuring(600_000)) // The dial and the sentence below it, 10 minutes each
     }
 
     @Test
@@ -91,7 +100,7 @@ class TimerViewModelTest {
         backgroundScope.showHome()
         assertEquals(0, wakeUpsDuring(60_000))
 
-        viewModel.start()
+        viewModel.restart()
         advanceTimeBy(5_000)
         viewModel.togglePause()
         assertEquals(0, wakeUpsDuring(60_000))
@@ -109,27 +118,46 @@ class TimerViewModelTest {
     }
 
     @Test
-    fun `undoing a restart brings a paused timer back paused`() = scope.runTest {
-        timer.update { it.start(START - 60_000).pause(START - 20_000) }
-        val before = timer.state.value
+    fun `a restart can be corrected for a minute`() = scope.runTest {
+        timer.update { it.start(START - 3 * 3_600_000) }
+        backgroundScope.showHome()
+        runCurrent()
+        assertNull(viewModel.justRestarted.value)
 
         viewModel.restart()
-        assertEquals(2, timer.state.value.events.size)
-        viewModel.messages.first().undo()
+        runCurrent()
+        assertEquals("Last run was 3h", viewModel.justRestarted.value?.summary)
+        assertEquals(179L, viewModel.justRestarted.value?.maxMinutesAgo)
 
-        assertEquals(before, timer.state.value)
+        viewModel.restartedMinutesAgo(60)
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertEquals("Last run was 2h", viewModel.justRestarted.value?.summary)
+        assertEquals("1h", viewModel.clock.value.big)
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertNull(viewModel.justRestarted.value)
     }
 
     @Test
-    fun `undoing a restart after pausing still removes only the restart`() = scope.runTest {
-        timer.update { it.start(START - 60_000) }
-        val firstId = timer.state.value.events.single().id
-
+    fun `a picked time that hasn't come yet means yesterday`() = scope.runTest {
+        timer.update { it.start(START - 48 * 3_600_000L) }
         viewModel.restart()
-        viewModel.togglePause()
-        viewModel.messages.first().undo()
+        val later = TimeFormatter.localTime(START + 3_600_000)
 
-        assertEquals(listOf(firstId), timer.state.value.events.map { it.id })
+        assertTrue(viewModel.restartedAt(later.hour, later.minute))
+        val moved = timer.state.value.events.last().timestamp
+        assertTrue(moved in START - 23 * 3_600_000L - 60_000..START - 23 * 3_600_000L)
+    }
+
+    @Test
+    fun `the target changes the home screen`() = scope.runTest {
+        timer.update { it.start(START - 24 * 3_600_000L) }
+        backgroundScope.showHome()
+        viewModel.setTarget(3)
+        runCurrent()
+        assertEquals("2d to your 3 day target", viewModel.home.value.summary)
     }
 
     @Test

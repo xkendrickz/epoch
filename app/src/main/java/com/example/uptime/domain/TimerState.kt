@@ -1,5 +1,7 @@
 package com.example.uptime.domain
 
+import kotlinx.serialization.Serializable
+
 /** A deleted entry, plus the pause state needed to put it back exactly as it was. */
 data class RemovedEntry(
     val event: TimerEvent,
@@ -7,6 +9,16 @@ data class RemovedEntry(
     val totalPausedMs: Long,
     val pausedAt: Long?,
     val previousPausedMs: Long
+)
+
+/** The latest press of restart, plus the pause state needed to undo it exactly. */
+@Serializable
+data class LastRestart(
+    val eventId: String,
+    val previousEventId: String,
+    val pressedAt: Long,
+    val previousTotalPausedMs: Long,
+    val previousPausedAt: Long?
 )
 
 sealed interface MoveProblem {
@@ -52,6 +64,41 @@ data class TimerState(
         val finished = finishing.copy(pausedMs = totalPausedMs + openPauseMs)
         val next = TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = at)
         return TimerState(events.dropLast(1) + finished + next)
+    }
+
+    /** Takes back a restart, or returns the same state if something newer has replaced it. */
+    fun undo(restart: LastRestart): TimerState {
+        if (events.lastOrNull()?.id != restart.eventId) return this
+        val previous = events.getOrNull(events.lastIndex - 1)
+        if (previous?.id != restart.previousEventId) return remove(restart.eventId)?.first ?: this
+        return TimerState(
+            events = events.dropLast(2) + previous.copy(pausedMs = 0L),
+            totalPausedMs = restart.previousTotalPausedMs,
+            pausedAt = restart.previousPausedAt
+        )
+    }
+
+    /** Adds a restart that was missed. The caller has checked the time with [checkInsert]. */
+    fun insert(timestamp: Long): TimerState {
+        val newest = events.lastOrNull() ?: return start(timestamp)
+        if (timestamp > newest.timestamp) {
+            // It splits the running session. A pause that is still open stays with the newer part.
+            val split = copy(pausedAt = pausedAt?.takeIf { it < timestamp }).restart(timestamp)
+            return if (pausedAt != null) split.copy(pausedAt = maxOf(pausedAt, timestamp)) else split
+        }
+        if (timestamp < events.first().timestamp) {
+            val first = TimerEvent(type = TimerEvent.EventType.STARTED, timestamp = timestamp)
+            val second = events.first().copy(type = TimerEvent.EventType.RESTARTED)
+            return copy(events = listOf(first, second) + events.drop(1))
+        }
+        val added = TimerEvent(type = TimerEvent.EventType.RESTARTED, timestamp = timestamp)
+        return copy(events = (events + added).sortedBy { it.timestamp })
+    }
+
+    fun checkInsert(timestamp: Long, now: Long): MoveProblem? = when {
+        timestamp > now -> MoveProblem.InFuture
+        events.any { it.timestamp == timestamp } -> MoveProblem.NotAfter(timestamp)
+        else -> null
     }
 
     fun pause(now: Long): TimerState =

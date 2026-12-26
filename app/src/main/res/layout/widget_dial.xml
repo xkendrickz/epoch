@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:padding="8dp">
+
+    <ImageView
+        android:id="@+id/ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/ring" />
+
+    <ImageView
+        android:id="@+id/ring_past_day"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/dim" />
+
+    <ImageView
+        android:id="@+id/arc"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/main" />
+
+    <ImageView
+        android:id="@+id/noon"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/ink" />
+
+    <ImageView
+        android:id="@+id/hand"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/hand" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/days"
+            style="@style/WidgetTime"
+            android:text="3d"
+            android:textSize="36dp" />
+
+        <Chronometer
+            android:id="@+id/counter"
+            style="@style/WidgetTime"
+            android:textSize="22dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/hours"
+            style="@style/WidgetTime"
+            android:text="14h"
+            android:textSize="18dp" />
+    </LinearLayout>
+</FrameLayout>

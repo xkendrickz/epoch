@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#060B16</color>
+    <color name="background">#07192B</color>
+    <color name="ink">#EAF3FA</color>
+    <color name="ink_soft">#9DB3C6</color>
+    <color name="soft">#12304A</color>
+    <color name="main">#8CC7F5</color>
+    <color name="on_main">#07192B</color>
+    <color name="hand">#FF7A55</color>
+    <color name="ring">#1B3F5E</color>
+    <color name="dim">#3F7099</color>
 </resources>

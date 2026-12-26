@@ -3,94 +3,56 @@ package com.example.uptime.domain
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 object TimeFormatter {
 
-    data class ParsedTime(
-        val years: Int, val months: Int, val days: Int,
-        val hours: Long, val minutes: Long, val seconds: Long
-    )
+    /** Elapsed time split into the biggest unit and the rest: "3d" and "14h 06m". */
+    data class Elapsed(val big: String, val small: String, val days: Int)
 
-    data class DisplayTimeParts(
-        val hero: String,   // "2d" or "0m" or "4h"
-        val mid: String,    // "04h 12m" or ""
-        val small: String,  // "33s" or "12s"
-        val totalDays: Int
-    )
+    private val clockFmt = DateTimeFormatter.ofPattern("HH:mm")
+    private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM")
+    private val dayAndYearFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 
-    fun parse(startMillis: Long, nowMillis: Long): ParsedTime {
-        if (nowMillis <= startMillis) return ParsedTime(0, 0, 0, 0, 0, 0)
-        val startDt = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMillis), ZoneId.systemDefault())
-        val nowDt   = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMillis),   ZoneId.systemDefault())
+    fun localTime(millis: Long): LocalDateTime =
+        LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault())
 
-        val years = ChronoUnit.YEARS.between(startDt, nowDt).toInt()
-        var after = startDt.plusYears(years.toLong())
-        val months = ChronoUnit.MONTHS.between(after, nowDt).toInt()
-        after = after.plusMonths(months.toLong())
-        val days = ChronoUnit.DAYS.between(after, nowDt).toInt()
-        after = after.plusDays(days.toLong())
-
-        val totalSeconds = ChronoUnit.SECONDS.between(after, nowDt).toLong()
-        val hours   = totalSeconds / 3600
-        val minutes = (totalSeconds % 3600) / 60
-        val seconds = totalSeconds % 60
-        return ParsedTime(years, months, days, hours, minutes, seconds)
-    }
-
-    fun format(startMillis: Long, nowMillis: Long): String {
-        val p = parse(startMillis, nowMillis)
-        val sb = StringBuilder()
-        if (p.years  > 0) sb.append("${p.years}Y ")
-        if (p.months > 0) sb.append("${p.months}M ")
-        if (p.days   > 0) sb.append("${p.days}D ")
-        sb.append("%02d:%02d:%02d".format(p.hours, p.minutes, p.seconds))
-        return sb.toString()
-    }
-
-    /** Returns just the HH:MM:SS part */
-    fun formatHMS(startMillis: Long, nowMillis: Long): String {
-        val p = parse(startMillis, nowMillis)
-        return "%02d:%02d:%02d".format(p.hours, p.minutes, p.seconds)
-    }
-
-    /** Returns Y/M prefix, empty string if zero years/months */
-    fun formatYMD(startMillis: Long, nowMillis: Long): String {
-        val p = parse(startMillis, nowMillis)
-        val sb = StringBuilder()
-        if (p.years  > 0) sb.append("${p.years}Y  ")
-        if (p.months > 0) sb.append("${p.months}M  ")
-        return sb.toString().trimEnd()
-    }
-
-    /** Formats duration into Hero (biggest unit), Mid, and Small parts */
-    fun formatTimeParts(startMillis: Long, nowMillis: Long): DisplayTimeParts {
-        if (nowMillis <= startMillis) return DisplayTimeParts("0m", "", "00s", totalDays = 0)
-        val startDt = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMillis), ZoneId.systemDefault())
-        val nowDt   = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMillis),   ZoneId.systemDefault())
-
-        val totalDays = ChronoUnit.DAYS.between(startDt, nowDt).toInt()
-        val p = parse(startMillis, nowMillis)
-
+    /** Days are calendar days, so a day that gains or loses an hour still counts as one. */
+    fun elapsed(startMs: Long, untilMs: Long): Elapsed {
+        val start = localTime(startMs)
+        val until = localTime(untilMs.coerceAtLeast(startMs))
+        val days = ChronoUnit.DAYS.between(start, until)
+        val seconds = ChronoUnit.SECONDS.between(start.plusDays(days), until)
+        val hours = seconds / 3600
+        val minutes = seconds % 3600 / 60
         return when {
-            totalDays > 0 -> DisplayTimeParts(
-                hero = "${totalDays}d",
-                mid = "%02dh %02dm".format(p.hours, p.minutes),
-                small = "%02ds".format(p.seconds),
-                totalDays = totalDays
-            )
-            p.hours > 0 -> DisplayTimeParts(
-                hero = "${p.hours}h",
-                mid = "%02dm".format(p.minutes),
-                small = "%02ds".format(p.seconds),
-                totalDays = totalDays
-            )
-            else -> DisplayTimeParts(
-                hero = "${p.minutes}m",
-                mid = "",
-                small = "%02ds".format(p.seconds),
-                totalDays = totalDays
-            )
+            days > 0  -> Elapsed("${days}d", "%dh %02dm".format(hours, minutes), days.toInt())
+            hours > 0 -> Elapsed("${hours}h", "%02dm".format(minutes), 0)
+            else      -> Elapsed("${minutes}m", "%02ds".format(seconds % 60), 0)
         }
     }
+
+    /** A length in at most two units: "3d 14h", "5h 20m" or "12m". */
+    fun duration(ms: Long): String {
+        val minutes = ms / 60_000
+        val hours = minutes / 60
+        return when {
+            hours >= 24 -> "${hours / 24}d" + if (hours % 24 > 0) " ${hours % 24}h" else ""
+            hours >= 1  -> "${hours}h" + if (minutes % 60 > 0) " ${minutes % 60}m" else ""
+            else        -> "${minutes}m"
+        }
+    }
+
+    fun clock(millis: Long): String = clockFmt.format(localTime(millis))
+
+    fun day(millis: Long): String = dayFmt.format(localTime(millis))
+
+    fun dayAndYear(millis: Long): String = dayAndYearFmt.format(localTime(millis))
+
+    fun dayAndClock(millis: Long): String = "${day(millis)}, ${clock(millis)}"
+
+    /** Where a time of day sits on the 24-hour dial, clockwise in degrees from noon at the top. */
+    fun dialAngle(millis: Long): Float =
+        (localTime(millis).toLocalTime().toSecondOfDay() / 86_400f * 360f + 180f) % 360f
 }

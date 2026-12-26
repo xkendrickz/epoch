@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Noonmark</string>
+    <string name="start">Start</string>
+    <string name="restart">Restart</string>
+    <string name="undo">Undo</string>
+    <string name="paused">Paused</string>
+    <string name="tile_undo">Tap to undo</string>
+    <string name="widget_not_started">Not started</string>
+    <string name="widget_wide">Time and Restart</string>
+    <string name="widget_dial">Dial</string>
+    <string name="widget_button">Restart button</string>
+    <string name="target_channel">Target</string>
+    <string name="target_reached">Target reached</string>
 </resources>

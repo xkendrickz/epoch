@@ -1,208 +1,126 @@
 package com.example.uptime.domain
 
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
+/** Answers three questions: how this run compares, how often restarts happen, and at what time. */
 object InsightsCalculator {
 
-    private val dateFmt = DateTimeFormatter.ofPattern("d MMM")
+    private const val DAY_MS = 86_400_000L
+    private const val WEEK_MS = 7 * DAY_MS
+    private const val MAX_WEEKS = 12
+    private const val MIN_WEEKS_SHOWN = 4
+    private const val RECENT_WEEKS = 4
 
-    data class DirectionModel(
-        val takeawayText: String,
-        val last4WeeksAvg: Double,
-        val prior4WeeksAvg: Double,
-        val weeklyCounts: List<TrendAnalytics.WeeklyCount>,
-        val hasEnoughData: Boolean
+    /** Fewer runs than this in either four weeks say too little about a change. */
+    private const val MIN_RUNS_FOR_TREND = 4
+    private const val MIN_RESTARTS_FOR_PATTERN = 10
+    private const val PEAK_HOURS = 4
+
+    data class Report(
+        val headline: String,
+        val summary: String,
+        val comparison: Comparison?,
+        val weeks: Weeks,
+        val hours: Hours
     )
 
-    data class OddsLadderRow(
-        val label: String,
-        val reachedCount: Int,
-        val totalCount: Int,
-        val isCurrentPast: Boolean
+    data class Comparison(
+        val title: String,
+        val finishedMs: List<Long>,
+        val typicalMs: Long,
+        val currentMs: Long
     )
 
-    data class GapsModel(
-        val takeawayText: String,
-        val currentMedianGapMs: Long?,
-        val priorMedianGapMs: Long?,
-        val longestGapMs: Long,
-        val longestStartDateLabel: String,
-        val currentGapMs: Long,
-        val oddsRows: List<OddsLadderRow>
-    )
+    /** Restarts in each 7 days up to now, oldest first. */
+    data class Weeks(val title: String, val counts: List<Int>) {
+        fun isRecent(index: Int) = index >= counts.size - RECENT_WEEKS
+    }
 
-    data class TimingGridModel(
-        val totalCount: Int,
-        val hasEnoughData: Boolean,
-        val takeawayText: String,
-        val gridCounts: Map<DayOfWeek, Map<String, Int>>,
-        val maxCellCount: Int
-    )
+    /** Restarts in each hour of the day. [peak] is empty when no part of the day stands out. */
+    data class Hours(val title: String, val counts: List<Int>, val peak: Set<Int>)
 
-    data class InsightsReport(
-        val totalEvents: Int,
-        val sinceDateLabel: String,
-        val direction: DirectionModel,
-        val gaps: GapsModel,
-        val timing: TimingGridModel
-    )
-
-    fun calculateReport(state: TimerState, nowMs: Long): InsightsReport =
-        calculateReport(state.events, state.totalPausedMs, state.pausedAt ?: 0L, nowMs)
-
-    fun calculateReport(
-        events: List<TimerEvent>,
-        liveTotalPausedMs: Long = 0L,
-        livePausedAt: Long = 0L,
-        nowMs: Long = System.currentTimeMillis()
-    ): InsightsReport {
-        val sortedEvents = events.sortedBy { it.timestamp }
-        val restarts = sortedEvents.filter { it.type == TimerEvent.EventType.RESTARTED }
-        val totalCount = restarts.size
-
-        val earliestMs = sortedEvents.firstOrNull()?.timestamp ?: nowMs
-        val earliestLdt = LocalDateTime.ofInstant(Instant.ofEpochMilli(earliestMs), ZoneId.systemDefault())
-        val sinceLabel = if (sortedEvents.isNotEmpty()) {
-            "$totalCount event${if (totalCount == 1) "" else "s"} since ${dateFmt.format(earliestLdt)}"
-        } else {
-            "No events recorded"
-        }
-
-        // Sessions
-        val sessions = SessionCalculator.buildSessions(sortedEvents, liveTotalPausedMs, livePausedAt, nowMs)
-        val finishedSessions = sessions.dropLast(1)
-        val currentSession = sessions.lastOrNull()
-        val currentGapMs = currentSession?.durationMs ?: 0L
-
-        // 1. Direction Model
-        val weeklyCounts = TrendAnalytics.calculateWeeklyCounts(sortedEvents, numWeeks = 12, nowMs = nowMs)
-        val last4Avg = weeklyCounts.takeLast(4).map { it.count }.average()
-        val prior4Avg = weeklyCounts.dropLast(4).takeLast(4).map { it.count }.average()
-        val longTerm = TrendAnalytics.calculateLongTermTrend(sortedEvents, nowMs)
-
-        val directionTakeaway = if (longTerm.has8WeeksData && prior4Avg > 0) {
-            val pctChange = Math.round(((last4Avg - prior4Avg) / prior4Avg) * 100).toInt()
-            when {
-                pctChange < 0 -> "About ${Math.abs(pctChange)}% fewer events per week than the 4 weeks before."
-                pctChange > 0 -> "About $pctChange% more events per week than the 4 weeks before."
-                else          -> "Same average per week as the 4 weeks before."
-            }
-        } else if (longTerm.has8WeeksData) {
-            "Averaging ${"%.1f".format(last4Avg)} events per week in recent weeks."
-        } else {
-            "Weekly averages will appear as more history builds up."
-        }
-
-        val directionModel = DirectionModel(
-            takeawayText = directionTakeaway,
-            last4WeeksAvg = last4Avg,
-            prior4WeeksAvg = prior4Avg,
-            weeklyCounts = weeklyCounts,
-            hasEnoughData = longTerm.has8WeeksData
+    fun report(state: TimerState, nowMs: Long): Report {
+        val runs = state.finishedRuns()
+        val (headline, summary) = trend(runs, nowMs)
+        val restarts = state.events.filter { it.type == TimerEvent.EventType.RESTARTED }.map { it.timestamp }
+        return Report(
+            headline = headline,
+            summary = summary,
+            comparison = comparison(runs, state.elapsedMs(nowMs)),
+            weeks = weeks(restarts, state.events.firstOrNull()?.timestamp ?: nowMs, nowMs),
+            hours = hours(restarts)
         )
+    }
 
-        // 2. Gaps Model
-        val twentyEightDaysMs = 28L * 24 * 3600 * 1000L
-        val recentGaps = finishedSessions.filter { it.endMs >= nowMs - twentyEightDaysMs }.map { it.durationMs }
-        val priorGaps = finishedSessions.filter { it.endMs < nowMs - twentyEightDaysMs && it.endMs >= nowMs - 2 * twentyEightDaysMs }.map { it.durationMs }
+    private fun trend(runs: List<Run>, nowMs: Long): Pair<String, String> {
+        val span = RECENT_WEEKS * WEEK_MS
+        val recent = runs.filter { it.endMs > nowMs - span }
+        val before = runs.filter { it.endMs > nowMs - 2 * span && it.endMs <= nowMs - span }
+        val typical = runs.typicalMs()
+            ?: return "Your first run is under way" to "There is more to see here after your first restart."
 
-        val (currentMedian, priorMedian) = if (recentGaps.size >= 4 && priorGaps.size >= 4) {
-            Pair(medianOf(recentGaps), medianOf(priorGaps))
-        } else {
-            val fallback = if (recentGaps.size >= 4) medianOf(recentGaps) else medianOf(finishedSessions.map { it.durationMs })
-            Pair(fallback, null)
+        if (recent.size < MIN_RUNS_FOR_TREND || before.size < MIN_RUNS_FOR_TREND) {
+            return "A typical run is ${TimeFormatter.duration(typical)}" to
+                "With a few more weeks of restarts, this will say if your runs are getting longer or shorter."
         }
-
-        val longestSession = sessions.maxByOrNull { it.durationMs }
-        val longestMs = longestSession?.durationMs ?: 0L
-        val longestDateLabel = longestSession?.let {
-            val ldt = LocalDateTime.ofInstant(Instant.ofEpochMilli(it.startMs), ZoneId.systemDefault())
-            "since ${dateFmt.format(ldt)}"
-        } ?: "—"
-
-        val gapTakeaway = if (currentMedian != null && priorMedian != null) {
-            if (currentMedian > priorMedian) {
-                "Gaps are getting longer: median ${StatsCalculator.fmtDur(currentMedian)}, up from ${StatsCalculator.fmtDur(priorMedian)}."
-            } else if (currentMedian < priorMedian) {
-                "Gaps are shorter: median ${StatsCalculator.fmtDur(currentMedian)}, down from ${StatsCalculator.fmtDur(priorMedian)}."
-            } else {
-                "Median gap is ${StatsCalculator.fmtDur(currentMedian)}, steady with prior period."
-            }
-        } else if (currentMedian != null) {
-            "Median gap is ${StatsCalculator.fmtDur(currentMedian)}."
-        } else {
-            "First session in progress."
+        val now = recent.typicalMs() ?: 0L
+        val then = before.typicalMs() ?: 0L
+        val change = (now - then).toDouble() / then.coerceAtLeast(1L)
+        val headline = when {
+            abs(change) < 0.08 -> "Your runs are holding steady"
+            change > 0 -> "Your runs are getting longer"
+            else -> "Your runs are getting shorter"
         }
+        return headline to "A typical run is ${TimeFormatter.duration(now)} over the last 4 weeks. " +
+            "It was ${TimeFormatter.duration(then)} in the 4 weeks before."
+    }
 
-        val totalGaps = if (finishedSessions.isNotEmpty()) finishedSessions.size else sessions.size
-        val gapPool = if (finishedSessions.isNotEmpty()) finishedSessions else sessions
-
-        val oddsLadder = listOf(
-            OddsLadderRow("24h", gapPool.count { it.durationMs >= 24 * 3600 * 1000L }, totalGaps, currentGapMs >= 24 * 3600 * 1000L),
-            OddsLadderRow("3 days", gapPool.count { it.durationMs >= 72 * 3600 * 1000L }, totalGaps, currentGapMs >= 72 * 3600 * 1000L),
-            OddsLadderRow("1 week", gapPool.count { it.durationMs >= 7 * 24 * 3600 * 1000L }, totalGaps, currentGapMs >= 7 * 24 * 3600 * 1000L)
-        )
-
-        val gapsModel = GapsModel(
-            takeawayText = gapTakeaway,
-            currentMedianGapMs = currentMedian,
-            priorMedianGapMs = priorMedian,
-            longestGapMs = longestMs,
-            longestStartDateLabel = longestDateLabel,
-            currentGapMs = currentGapMs,
-            oddsRows = oddsLadder
-        )
-
-        // 3. Timing Grid Model
-        val timing = TrendAnalytics.calculateTimingPatterns(sortedEvents)
-        val maxCell = timing.gridCounts.flatMap { dayEntry ->
-            dayEntry.value.values
-        }.maxOrNull() ?: 0
-
-        val timingTakeaway = if (timing.hasEnoughData) {
-            val nightCount = timing.timeOfDayCounts["Night (00-06)"] ?: 0
-            val morningCount = timing.timeOfDayCounts["Morning (06-12)"] ?: 0
-            val afternoonCount = timing.timeOfDayCounts["Afternoon (12-18)"] ?: 0
-            val eveningCount = timing.timeOfDayCounts["Evening (18-24)"] ?: 0
-
-            val topWindow = mapOf(
-                "Nights" to nightCount,
-                "Mornings" to morningCount,
-                "Afternoons" to afternoonCount,
-                "Evenings" to eveningCount
-            ).maxByOrNull { it.value }
-
-            val windowName = topWindow?.key ?: "Evenings"
-            val windowCount = topWindow?.value ?: 0
-            val pct = Math.round((windowCount.toDouble() / timing.totalCount) * 100).toInt()
-
-            if (pct >= 40) {
-                "$windowName account for $windowCount of ${timing.totalCount} events ($pct%)."
-            } else {
-                "Events are spread across different times of day."
-            }
-        } else {
-            "$totalCount of 10 events recorded before pattern analysis."
+    private fun comparison(runs: List<Run>, currentMs: Long): Comparison? {
+        val typical = runs.typicalMs() ?: return null
+        val shorter = runs.countShorterThan(currentMs)
+        val title = when {
+            runs.size == 1 -> if (shorter == 1) "Longer than your first run" else "Your first run was longer so far"
+            shorter == runs.size -> "This is your longest run yet"
+            shorter == 0 -> "All ${runs.size} past runs were longer so far"
+            else -> "This run is longer than $shorter of ${runs.size}"
         }
+        return Comparison(title, runs.map { it.durationMs }, typical, currentMs)
+    }
 
-        val timingModel = TimingGridModel(
-            totalCount = timing.totalCount,
-            hasEnoughData = timing.hasEnoughData,
-            takeawayText = timingTakeaway,
-            gridCounts = timing.gridCounts,
-            maxCellCount = maxCell
-        )
+    private fun weeks(restarts: List<Long>, firstMs: Long, nowMs: Long): Weeks {
+        val tracked = ((nowMs - firstMs) / WEEK_MS + 1).coerceIn(MIN_WEEKS_SHOWN.toLong(), MAX_WEEKS.toLong()).toInt()
+        val counts = (tracked - 1 downTo 0).map { ago ->
+            restarts.count { it > nowMs - (ago + 1) * WEEK_MS && it <= nowMs - ago * WEEK_MS }
+        }
+        val title = if (nowMs - firstMs >= 2 * RECENT_WEEKS * WEEK_MS) {
+            val recent = counts.takeLast(RECENT_WEEKS).average()
+            val before = counts.dropLast(RECENT_WEEKS).takeLast(RECENT_WEEKS).average()
+            "%.1f restarts a week lately, %.1f before that".format(recent, before)
+        } else {
+            val last = counts.last()
+            "$last restart${if (last == 1) "" else "s"} in the last 7 days"
+        }
+        return Weeks(title, counts)
+    }
 
-        return InsightsReport(
-            totalEvents = totalCount,
-            sinceDateLabel = sinceLabel,
-            direction = directionModel,
-            gaps = gapsModel,
-            timing = timingModel
+    private fun hours(restarts: List<Long>): Hours {
+        val counts = MutableList(24) { 0 }
+        restarts.forEach { counts[TimeFormatter.localTime(it).hour]++ }
+        if (restarts.size < MIN_RESTARTS_FOR_PATTERN) {
+            return Hours("When you restart", counts, emptySet())
+        }
+        fun window(from: Int) = (from until from + PEAK_HOURS).map { it % 24 }
+        val start = (0 until 24).maxBy { from -> window(from).sumOf { counts[it] } }
+        val inPeak = window(start).sumOf { counts[it] }
+        // An even spread puts a sixth of restarts in any four hours
+        if (inPeak * 5 < restarts.size * 2) {
+            return Hours("Your restarts are spread through the day", counts, emptySet())
+        }
+        val end = (start + PEAK_HOURS) % 24
+        return Hours(
+            "$inPeak of ${restarts.size} restarts were between %02d:00 and %02d:00".format(start, end),
+            counts,
+            window(start).toSet()
         )
     }
 }

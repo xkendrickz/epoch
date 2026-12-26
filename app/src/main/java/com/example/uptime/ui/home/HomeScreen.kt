@@ -1,318 +1,290 @@
 package com.example.uptime.ui.home
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.uptime.R
-import com.example.uptime.domain.HistoryRow
-import com.example.uptime.domain.StatsCalculator
 import com.example.uptime.ui.ClockUiState
 import com.example.uptime.ui.HomeUiState
-import com.example.uptime.ui.components.HistoryRowItem
-import com.example.uptime.ui.components.StatColumn
+import com.example.uptime.ui.JustRestarted
+import com.example.uptime.ui.components.PillButton
+import com.example.uptime.ui.components.PillStyle
+import com.example.uptime.ui.components.TimeDialog
 import com.example.uptime.ui.theme.AppTheme
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.example.uptime.ui.theme.AppType
+import kotlinx.coroutines.delay
 
-private val sinceFmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
+/** A double tap on Restart must not land on the buttons that replace it. */
+private const val IGNORE_TAPS_MS = 600L
 
-/** [clock] is read only by the timer itself, so a passing second redraws nothing else. */
+private val minutesAgo = listOf(5L to "5 min", 15L to "15 min", 30L to "30 min", 60L to "1 hour", 120L to "2 hours")
+
+/** [clock] is read only by the dial, so a passing second redraws nothing else. */
 @Composable
 fun HomeScreen(
     home: HomeUiState,
     clock: () -> ClockUiState,
-    onStart: () -> Unit,
+    justRestarted: JustRestarted?,
     onRestart: () -> Unit,
-    onTogglePause: () -> Unit,
-    onToggleTheme: () -> Unit,
+    onUndo: () -> Unit,
+    onRestartedMinutesAgo: (Long) -> Unit,
+    onRestartedAt: (hour: Int, minute: Int) -> Boolean,
     onOpenInsights: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenEntry: (String) -> Unit
+    onOpenLog: () -> Unit
 ) {
-    var restarts by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelHeight = (maxHeight * 0.28f).coerceIn(180.dp, 260.dp)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TopBar(home.hasTimer, onOpenInsights, onOpenLog)
+                Box(Modifier.weight(1f).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                    Dial(clock, home.pastAngles, Modifier.widthIn(max = 420.dp))
+                }
+                Column(
+                    Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(if (home.isPaused) "Paused" else home.since, style = AppType.lead, textAlign = TextAlign.Center)
+                    Text(
+                        home.summary,
+                        Modifier.padding(top = 2.dp),
+                        color = AppTheme.colors.inkSoft,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            BottomPanel(
+                hasTimer = home.hasTimer,
+                justRestarted = justRestarted,
+                minHeight = panelHeight,
+                onRestart = onRestart,
+                onUndo = onUndo,
+                onRestartedMinutesAgo = onRestartedMinutesAgo,
+                onRestartedAt = onRestartedAt
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopBar(hasTimer: Boolean, onOpenInsights: () -> Unit, onOpenLog: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(R.string.app_name), Modifier.weight(1f), style = AppType.lead)
+        if (hasTimer) {
+            val padding = PaddingValues(horizontal = 12.dp)
+            PillButton("Insights", onOpenInsights, style = PillStyle.BACKGROUND, padding = padding)
+            PillButton("Log", onOpenLog, style = PillStyle.BACKGROUND, padding = padding)
+        }
+    }
+}
+
+/** The bottom of the screen: Restart, and for a minute after pressing it, ways to correct it. */
+@Composable
+private fun BottomPanel(
+    hasTimer: Boolean,
+    justRestarted: JustRestarted?,
+    minHeight: Dp,
+    onRestart: () -> Unit,
+    onUndo: () -> Unit,
+    onRestartedMinutesAgo: (Long) -> Unit,
+    onRestartedAt: (Int, Int) -> Boolean
+) {
+    val colors = AppTheme.colors
     val haptics = LocalHapticFeedback.current
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    // The minute may run out while a time is being chosen, so that waits for the choice
+    var latest by remember { mutableStateOf(justRestarted) }
+    LaunchedEffect(justRestarted, isChoosing) { if (justRestarted != null || !isChoosing) latest = justRestarted }
+    val restarted = justRestarted ?: latest.takeIf { isChoosing }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
-        TopBar(home, onOpenInsights, onToggleTheme)
-        Timer(clock, home.startedAt, restarts)
-
-        if (home.stats != null) StatsCard(home.stats)
-
-        Controls(
-            home = home,
-            onStart = onStart,
-            onRestart = {
+    if (restarted == null) {
+        Panel(
+            colors.main,
+            minHeight,
+            Modifier.clickable(role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                restarts++
+                isChoosing = false
                 onRestart()
-            },
-            onTogglePause = onTogglePause
-        )
+            }
+        ) {
+            Text(if (hasTimer) "Restart" else "Start", style = AppType.action, color = colors.onMain)
+        }
+        return
+    }
 
-        if (home.hasTimer) {
-            HorizontalDivider(color = AppTheme.colors.divider)
-            RecentHeader(onOpenHistory)
-            home.recent.forEach { row -> HistoryRowItem(row, onClick = { onOpenEntry(row.eventId) }) }
+    var takesTaps by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(IGNORE_TAPS_MS)
+        takesTaps = true
+    }
+    BackHandler(isChoosing) { isChoosing = false }
+
+    Panel(colors.soft, minHeight, Modifier) {
+        if (isChoosing) {
+            ChooseTime(
+                maxMinutesAgo = restarted.maxMinutesAgo,
+                onMinutesAgo = {
+                    onRestartedMinutesAgo(it)
+                    isChoosing = false
+                },
+                onTime = { hour, minute -> onRestartedAt(hour, minute).also { if (it) isChoosing = false } }
+            )
         } else {
             Text(
-                "Tap START to begin",
-                Modifier.fillMaxWidth().padding(top = 64.dp, bottom = 32.dp),
-                color = AppTheme.colors.textHint,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Monospace,
+                restarted.title,
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = AppType.panelTitle,
                 textAlign = TextAlign.Center
             )
-        }
-    }
-}
-
-@Composable
-private fun TopBar(home: HomeUiState, onOpenInsights: () -> Unit, onToggleTheme: () -> Unit) {
-    val colors = AppTheme.colors
-    Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.app_name), Modifier.weight(1f), color = colors.textSecondary, fontSize = 14.sp)
-        if (home.hasTimer) {
-            Text(
-                if (home.isPaused) "⏸  PAUSED" else "●  RUNNING",
-                Modifier.padding(end = 8.dp),
-                color = if (home.isPaused) colors.pauseText else colors.accentText,
-                fontSize = 11.sp,
-                letterSpacing = 1.1.sp,
-                fontFamily = FontFamily.Monospace
-            )
-            IconButton(onOpenInsights) {
-                Icon(painterResource(R.drawable.ic_chart), "View insights", tint = colors.textSecondary)
-            }
-        }
-        IconButton(onToggleTheme) {
-            Icon(painterResource(R.drawable.ic_theme), "Toggle theme", tint = colors.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun Timer(clock: () -> ClockUiState, startedAt: Long?, restarts: Int) {
-    val colors = AppTheme.colors
-    val time = clock()
-    val turn = remember { Animatable(0f) }
-    val dip = remember { Animatable(1f) }
-
-    LaunchedEffect(restarts) {
-        if (restarts == 0) return@LaunchedEffect
-        turn.snapTo(0f)
-        turn.animateTo(360f, tween(500))
-    }
-
-    var shownDays by remember { mutableStateOf(time.totalDays) }
-    LaunchedEffect(time.totalDays) {
-        val isNewDay = time.totalDays > shownDays
-        shownDays = time.totalDays
-        if (isNewDay) {
-            dip.animateTo(1.12f, tween(250))
-            dip.animateTo(1f, tween(250))
-        }
-    }
-
-    Column(
-        Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (time.yearsAndMonths.isNotEmpty()) {
-            Text(
-                time.yearsAndMonths,
-                Modifier.padding(bottom = 4.dp),
-                color = colors.accentText,
-                fontSize = 18.sp,
-                letterSpacing = 1.4.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
-        Row {
-            Text(
-                time.hero,
-                Modifier
-                    .alignByBaseline()
-                    .graphicsLayer {
-                        rotationZ = turn.value
-                        scaleX = dip.value
-                        scaleY = dip.value
-                    },
-                color = colors.textPrimary,
-                fontSize = 58.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
-            )
-            if (time.mid.isNotEmpty()) {
-                Text(
-                    time.mid,
-                    Modifier.alignByBaseline().padding(start = 10.dp),
-                    color = colors.textPrimary,
-                    fontSize = 22.sp,
-                    fontFamily = FontFamily.Monospace
+            Text(restarted.summary, Modifier.padding(top = 4.dp), color = colors.inkSoft, textAlign = TextAlign.Center)
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(
+                    "Undo", { if (takesTaps) onUndo() }, Modifier.weight(1f),
+                    style = PillStyle.BACKGROUND, minHeight = 60.dp
+                )
+                PillButton(
+                    "It was earlier", { if (takesTaps) isChoosing = true }, Modifier.weight(1.4f),
+                    style = PillStyle.MAIN, minHeight = 60.dp
                 )
             }
-            Text(
-                time.small,
-                Modifier.alignByBaseline().padding(start = 8.dp),
-                color = colors.textHint,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Monospace
-            )
         }
-        Text(
-            startedAt?.let { "since " + sinceFmt.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: "",
-            Modifier.padding(top = 8.dp),
-            color = colors.textHint,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace
+    }
+}
+
+@Composable
+private fun ChooseTime(maxMinutesAgo: Long, onMinutesAgo: (Long) -> Unit, onTime: (Int, Int) -> Boolean) {
+    var isPicking by rememberSaveable { mutableStateOf(false) }
+    var isTooEarly by rememberSaveable { mutableStateOf(false) }
+
+    Text(
+        if (isTooEarly) "That's before the last restart" else "How long ago?",
+        style = AppType.panelTitle,
+        textAlign = TextAlign.Center
+    )
+    val chipPadding = PaddingValues(horizontal = 4.dp)
+    minutesAgo.chunked(3).forEach { rowOfTimes ->
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            rowOfTimes.forEach { (minutes, label) ->
+                PillButton(
+                    label, { onMinutesAgo(minutes) }, Modifier.weight(1f),
+                    style = PillStyle.BACKGROUND, enabled = minutes <= maxMinutesAgo, minHeight = 52.dp, padding = chipPadding
+                )
+            }
+            if (rowOfTimes.size < 3) {
+                PillButton(
+                    "Pick time", { isPicking = true }, Modifier.weight(1f),
+                    style = PillStyle.BACKGROUND, minHeight = 52.dp, padding = chipPadding
+                )
+            }
+        }
+    }
+    if (isPicking) {
+        TimeDialog(
+            initial = null,
+            onPick = { hour, minute ->
+                isPicking = false
+                isTooEarly = !onTime(hour, minute)
+            },
+            onDismiss = { isPicking = false }
         )
     }
 }
 
 @Composable
-private fun StatsCard(stats: StatsCalculator.HomeStats) {
-    val colors = AppTheme.colors
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)
-            .background(colors.surfaceElevated, shape)
-            .border(1.dp, colors.divider, shape)
-            .padding(14.dp)
-    ) {
-        Row {
-            StatColumn(stats.col1Label, stats.col1Value, stats.col1Subtext)
-            StatColumn(stats.col2Label, stats.col2Value, stats.col2Subtext)
-            StatColumn(stats.col3Label, stats.col3Value, stats.col3Subtext)
-        }
-        Text(
-            stats.summaryLine,
-            Modifier.padding(top = 12.dp),
-            color = colors.textSecondary,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
-    }
-}
-
-@Composable
-private fun Controls(
-    home: HomeUiState,
-    onStart: () -> Unit,
-    onRestart: () -> Unit,
-    onTogglePause: () -> Unit
-) {
-    val colors = AppTheme.colors
-    Column(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (home.hasTimer) {
-            MainButton("↺  Restart", colors.restartDim, colors.restart, onRestart)
-            TextButton(onTogglePause, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                Text(
-                    if (home.isPaused) "▶  Resume" else "⏸  Pause",
-                    color = colors.textSecondary,
-                    fontSize = 13.sp
-                )
-            }
-        } else {
-            MainButton("▶  START", colors.accentDim, colors.accentText, onStart)
+private fun Panel(color: Color, minHeight: Dp, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val curve = with(LocalDensity.current) { 26.dp.toPx() }
+    val shape = remember(curve) {
+        GenericShape { size, _ ->
+            moveTo(0f, size.height)
+            lineTo(0f, curve)
+            arcTo(Rect(0f, 0f, size.width, curve * 2), 180f, 180f, forceMoveTo = false)
+            lineTo(size.width, size.height)
+            close()
         }
     }
-}
-
-@Composable
-private fun MainButton(text: String, background: Color, foreground: Color, onClick: () -> Unit) {
-    Button(
-        onClick,
-        Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).background(color).then(modifier),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, fontSize = 15.sp, letterSpacing = 0.75.sp, fontFamily = FontFamily.Monospace)
-    }
-}
-
-@Composable
-private fun RecentHeader(onOpenHistory: () -> Unit) {
-    val colors = AppTheme.colors
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Recent gaps", Modifier.weight(1f), color = colors.textHint, fontSize = 12.sp)
-        Box(
+        Column(
             Modifier
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onOpenHistory)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("See all", color = colors.accentText, fontSize = 12.sp)
-        }
+                .navigationBarsPadding()
+                .heightIn(min = minHeight)
+                .widthIn(max = 480.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content
+        )
     }
 }
 
-@Preview(heightDp = 800)
+@Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun HomeScreenPreview() = AppTheme(isDark = true) {
+private fun HomeScreenPreview() = AppTheme {
     HomeScreen(
         home = HomeUiState(
             hasTimer = true,
             isPaused = false,
-            startedAt = 0L,
-            stats = StatsCalculator.calculateHomeStats(180_000_000L, listOf(90_000_000L, 200_000_000L), nowMs = 0L),
-            recent = listOf(HistoryRow("1", "1d 1h", "Ended Thu 1 Jan", 0.5f, isTypicalOrLonger = true))
+            since = "Since Tue 22 Dec, 18:40",
+            summary = "Longer than 44 of your 48 past runs",
+            pastAngles = listOf(20f, 95f, 100f, 104f, 300f)
         ),
-        clock = { ClockUiState("", "2d", "02h 00m", "00s", totalDays = 2) },
-        onStart = {}, onRestart = {}, onTogglePause = {}, onToggleTheme = {},
-        onOpenInsights = {}, onOpenHistory = {}, onOpenEntry = {}
+        clock = { ClockUiState("3d", "14h 06m", 3, startAngle = 100f, nowAngle = 311f) },
+        justRestarted = null,
+        onRestart = {}, onUndo = {}, onRestartedMinutesAgo = {}, onRestartedAt = { _, _ -> true },
+        onOpenInsights = {}, onOpenLog = {}
     )
 }

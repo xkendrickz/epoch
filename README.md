@@ -1,21 +1,20 @@
 # Noonmark — Elapsed Time Tracker
 
-A minimal Android app that tracks how much time has passed since a moment that matters to you.
+A minimal Android app that shows how much time has passed since you last pressed Restart.
 
 ---
 
 ## Overview
 
-Noonmark counts elapsed time from a user-defined starting point and displays it in a clean, progressive format — showing seconds first, then revealing days, months, and years only as they become relevant.
+The home screen is a 24-hour dial with noon at the top. The arc runs from the last restart to now, the red hand is the current time, and the small marks are past restarts. The bottom quarter of the screen is one big Restart button.
 
-```
-00:00:45        →   just started
-1D 04:30:00     →   over a day
-2M 3D 00:00:00  →   over two months
-1Y 1M 0D ...    →   over a year
-```
+- **Restart from anywhere**: in the app, from three home screen widgets, or from a Quick Settings tile.
+- **Easy to correct**: for a minute after a restart, undo it or say that it happened earlier.
+- **Log**: every run with its length. Tap one to change or delete it, or add one you missed. Pause is here too.
+- **Insights**: whether runs are getting longer or shorter, how the current one compares, restarts per week, and the time of day they happen.
+- **Target**: an optional 3, 5 or 7 days, with one silent notification when you get there.
 
-Sessions can be paused, resumed, and restarted. Every restart is logged and viewable in the history list. An Insights screen visualizes session data with interactive bar and line charts. The app supports both light and dark themes.
+It follows the phone's light or dark theme.
 
 ---
 
@@ -29,11 +28,14 @@ Sessions can be paused, resumed, and restarted. Every restart is logged and view
 
 | Package | What it holds |
 |---|---|
-| `domain` | Timer rules, history and statistics. Plain Kotlin, no Android. |
-| `data` | `TimerRepository`, the only place that reads or changes the saved timer, and the theme choice. |
+| `domain` | Timer rules, the log and insights. Plain Kotlin, no Android. |
+| `data` | `TimerRepository`, the only place that reads or changes the saved timer, and the target. |
 | `ui` | One view model, and a folder per screen. Screens only get state and callbacks. |
+| `system` | Everything outside the app's own screens: widgets, tile, alarms and the notification. |
 
-The app does no work in the background. The clock wakes up once a second while its screen is visible, and not at all while paused.
+## Background work
+
+There is no service and no standing notification. While the home screen is visible, the clock wakes up once a second in the first hour and once a minute after that. Without a widget or a target, nothing runs once the app is closed. With one, the app sets a few alarms that wait until the phone is awake anyway: a widget with the dial moves every half hour, the others change at most once an hour.
 
 ## Build
 
@@ -43,3 +45,7 @@ The app does no work in the background. The clock wakes up once a second while i
 ```
 
 Release builds use the same key as debug builds, so either one installs over the other on the same computer without losing history.
+
+## Font
+
+[Barlow](https://github.com/jpt/barlow) by Jeremy Tribby, under the SIL Open Font License. The license is in `app/src/main/assets/licenses`.

@@ -3,66 +3,47 @@ package com.example.uptime.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+/** The widgets use the same colors, from res/values/colors.xml and res/values-night/colors.xml. */
 @Immutable
 data class AppColors(
-    val isDark: Boolean,
     val background: Color,
-    val surface: Color,
-    val surfaceElevated: Color,
-    val card: Color,
-    val divider: Color,
-    val accent: Color,
-    val accentDim: Color,
-    val accentGlow: Color,
-    val accentText: Color,
-    val pauseText: Color,
-    val danger: Color,
-    val dangerDim: Color,
-    val restart: Color,
-    val restartDim: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textHint: Color
-)
-
-val DarkColors = AppColors(
-    isDark = true,
-    background = Color(0xFF060B16),
-    surface = Color(0xFF0E1728),
-    surfaceElevated = Color(0xFF18253D),
-    card = Color(0xFF111D34),
-    divider = Color(0xFF1A273D),
-    accent = Color(0xFF4EEFC8),
-    accentDim = Color(0xFF0C3D30),
-    accentGlow = Color(0xFF1A5C48),
-    accentText = Color(0xFF4EEFC8),
-    pauseText = Color(0xFFFCD34D),
-    danger = Color(0xFFF87171),
-    dangerDim = Color(0xFF3D1010),
-    restart = Color(0xFFB4ACF5),
-    restartDim = Color(0xFF211E42),
-    textPrimary = Color(0xFFEDF2FF),
-    textSecondary = Color(0xFF8499BC),
-    textHint = Color(0xFF788DB2)
+    val ink: Color,
+    val inkSoft: Color,
+    val line: Color,
+    /** Quiet buttons and panels. */
+    val soft: Color,
+    /** The Restart button and the running arc. */
+    val main: Color,
+    val onMain: Color,
+    /** Only for now: the hand on the dial and the current run. */
+    val hand: Color,
+    val ring: Color,
+    /** Past data in charts, and the ring once a full day has passed. */
+    val dim: Color
 )
 
 val LightColors = AppColors(
-    isDark = false,
-    background = Color(0xFFF0F4FF),
-    surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFE8EEF8),
-    card = Color(0xFFFFFFFF),
-    divider = Color(0xFFDDE3F0),
-    accent = Color(0xFF00A878),
-    accentDim = Color(0xFFC8EDE5),
-    accentGlow = Color(0xFFA8DDD4),
-    accentText = Color(0xFF00704F),
-    pauseText = Color(0xFF945104),
-    danger = Color(0xFFDC2626),
-    dangerDim = Color(0xFFFEE2E2),
-    restart = Color(0xFF4E45C9),
-    restartDim = Color(0xFFE3E1FA),
-    textPrimary = Color(0xFF0F172A),
-    textSecondary = Color(0xFF475569),
-    textHint = Color(0xFF59698A)
+    background = Color(0xFFFFFFFF),
+    ink = Color(0xFF0A2036),
+    inkSoft = Color(0xFF4F6579),
+    line = Color(0xFFCBD7E1),
+    soft = Color(0xFFE6EFF6),
+    main = Color(0xFF0A5AA6),
+    onMain = Color(0xFFFFFFFF),
+    hand = Color(0xFFD93A1B),
+    ring = Color(0xFFD3E2EF),
+    dim = Color(0xFF8FB4D6)
+)
+
+val DarkColors = AppColors(
+    background = Color(0xFF07192B),
+    ink = Color(0xFFEAF3FA),
+    inkSoft = Color(0xFF9DB3C6),
+    line = Color(0xFF27435D),
+    soft = Color(0xFF12304A),
+    main = Color(0xFF8CC7F5),
+    onMain = Color(0xFF07192B),
+    hand = Color(0xFFFF7A55),
+    ring = Color(0xFF1B3F5E),
+    dim = Color(0xFF3F7099)
 )
