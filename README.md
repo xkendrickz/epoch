@@ -21,7 +21,25 @@ Sessions can be paused, resumed, and restarted. Every restart is logged and view
 
 ## Built With
 
-- **Kotlin** · MVVM · Material3
-- **MPAndroidChart** for session visualizations
-- **SharedPreferences + Gson** for local persistence
-- AGP 9.1.0 · Gradle 9.3.1 · Min SDK 26
+- **Kotlin** · Jetpack Compose · Material 3 · Navigation 3
+- **SharedPreferences + kotlinx.serialization** for local persistence
+- AGP 9.3 · Gradle 9.8 · Min SDK 26
+
+## Structure
+
+| Package | What it holds |
+|---|---|
+| `domain` | Timer rules, history and statistics. Plain Kotlin, no Android. |
+| `data` | `TimerRepository`, the only place that reads or changes the saved timer, and the theme choice. |
+| `ui` | One view model, and a folder per screen. Screens only get state and callbacks. |
+
+The app does no work in the background. The clock wakes up once a second while its screen is visible, and not at all while paused.
+
+## Build
+
+```
+./gradlew testDebugUnitTest   # tests
+./gradlew installRelease      # small, fast build for daily use
+```
+
+Release builds use the same key as debug builds, so either one installs over the other on the same computer without losing history.
