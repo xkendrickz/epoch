@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Uptime"
+rootProject.name = "Noonmark"
 include(":app")
  
