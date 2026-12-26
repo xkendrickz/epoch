@@ -11,22 +11,25 @@
     <color name="accent">#00A878</color>
     <color name="accent_dim">#C8EDE5</color>
     <color name="accent_glow">#A8DDD4</color>
+    <color name="accent_text">#00704F</color>
 
     <!-- State colors -->
     <color name="pause_color">#D97706</color>
     <color name="pause_dim">#FEF3C7</color>
     <color name="danger">#DC2626</color>
     <color name="danger_dim">#FEE2E2</color>
+    <color name="restart_color">#4E45C9</color>
+    <color name="pause_text">#945104</color>
 
     <!-- Text -->
     <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#475569</color>
-    <color name="text_hint">#94A3B8</color>
+    <color name="text_hint">#59698A</color>
 
     <!-- Button tints (used via ColorStateList refs in code) -->
     <color name="btn_pause_tint">#E8EEF8</color>
     <color name="btn_resume_tint">#FEF3C7</color>
-    <color name="btn_restart_tint">#FEE2E2</color>
+    <color name="btn_restart_tint">#E3E1FA</color>
     <color name="btn_start_tint">#C8EDE5</color>
 
     <!-- Material required -->

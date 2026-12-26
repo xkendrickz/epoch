@@ -2,6 +2,7 @@
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_dark">
@@ -24,9 +25,9 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="52dp"
-                android:paddingBottom="8dp">
+                android:paddingHorizontal="20dp"
+                android:paddingTop="16dp"
+                android:paddingBottom="12dp">
 
                 <TextView
                     android:id="@+id/tvBack"
@@ -36,20 +37,36 @@
                     android:text="← BACK"
                     android:textSize="12sp"
                     android:letterSpacing="0.1"
-                    android:textColor="@color/accent"
-                    android:fontFamily="monospace"
+                    android:textColor="@color/accent_text"
+                    android:fontFamily="sans-serif"
                     android:paddingEnd="16dp" />
 
-                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="INSIGHTS"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.3"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace" />
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:gravity="end">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Insights"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:fontFamily="sans-serif" />
+
+                    <TextView
+                        android:id="@+id/tvInsightsSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0 events recorded"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_hint"
+                        android:fontFamily="sans-serif"
+                        android:layout_marginTop="2dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Empty state -->
@@ -57,285 +74,648 @@
                 android:id="@+id/tvChartEmpty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="No session data yet.\nStart tracking to see charts."
+                android:text="No session data yet.\nStart tracking to see insights."
                 android:textSize="14sp"
                 android:textColor="@color/text_hint"
-                android:fontFamily="monospace"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:paddingTop="64dp"
                 android:visibility="gone" />
 
-            <!-- ── Stats row ─────────────────────────────────────────── -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="4dp">
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:layout_marginHorizontal="4dp"
-                    app:cardBackgroundColor="@color/card_bg" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="vertical" android:gravity="center" android:padding="14dp">
-                        <TextView android:id="@+id/tvStatSessions" android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" android:text="—" android:textSize="22sp"
-                            android:textStyle="bold" android:textColor="@color/accent" android:fontFamily="monospace"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="sessions" android:textSize="10sp" android:textColor="@color/text_hint"
-                            android:fontFamily="monospace" android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:layout_marginHorizontal="4dp"
-                    app:cardBackgroundColor="@color/card_bg" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="vertical" android:gravity="center" android:padding="14dp">
-                        <TextView android:id="@+id/tvStatTotal" android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" android:text="—" android:textSize="22sp"
-                            android:textStyle="bold" android:textColor="@color/accent" android:fontFamily="monospace"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="total" android:textSize="10sp" android:textColor="@color/text_hint"
-                            android:fontFamily="monospace" android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:layout_marginHorizontal="4dp"
-                    app:cardBackgroundColor="@color/card_bg" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="vertical" android:gravity="center" android:padding="14dp">
-                        <TextView android:id="@+id/tvStatLongest" android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" android:text="—" android:textSize="22sp"
-                            android:textStyle="bold" android:textColor="@color/accent" android:fontFamily="monospace"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="longest" android:textSize="10sp" android:textColor="@color/text_hint"
-                            android:fontFamily="monospace" android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:layout_marginHorizontal="4dp"
-                    app:cardBackgroundColor="@color/card_bg" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="vertical" android:gravity="center" android:padding="14dp">
-                        <TextView android:id="@+id/tvStatAvg" android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" android:text="—" android:textSize="22sp"
-                            android:textStyle="bold" android:textColor="@color/accent" android:fontFamily="monospace"/>
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="average" android:textSize="10sp" android:textColor="@color/text_hint"
-                            android:fontFamily="monospace" android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
-            </LinearLayout>
-
-            <!-- ── Bar chart ─────────────────────────────────────────── -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="24dp"
-                android:paddingBottom="4dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="SESSION DURATIONS"
-                    android:textSize="10sp"
-                    android:letterSpacing="0.3"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace" />
-
-                <!-- Scroll hint — shown only when data > window -->
-                <TextView
-                    android:id="@+id/tvBarHint"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="← drag to scroll"
-                    android:textSize="10sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <!-- Tap-to-see hint -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tap a bar to see details"
-                android:textSize="10sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="monospace"
-                android:paddingHorizontal="24dp"
-                android:paddingBottom="8dp" />
-
+            <!-- ── CARD 1: Direction ───────────────────────────────────── -->
             <androidx.cardview.widget.CardView
+                android:id="@+id/cardDirection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp">
-                <com.github.mikephil.charting.charts.BarChart
-                    android:id="@+id/barChart"
+
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="230dp"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="4dp" />
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Direction"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:fontFamily="sans-serif" />
+
+                    <TextView
+                        android:id="@+id/tvDirectionTakeaway"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Calculating weekly direction..."
+                        android:textSize="13sp"
+                        android:textColor="@color/text_secondary"
+                        android:fontFamily="sans-serif"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="14dp" />
+
+                    <!-- Big numbers row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="16dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvLast4Avg"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="28sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_primary"
+                                android:fontFamily="monospace" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="per week, last 4 weeks"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvPrior4Avg"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="22sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_secondary"
+                                android:fontFamily="monospace" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="the 4 weeks before"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Combined Bar & Line Chart -->
+                    <com.github.mikephil.charting.charts.CombinedChart
+                        android:id="@+id/directionChart"
+                        android:layout_width="match_parent"
+                        android:layout_height="180dp"
+                        android:paddingTop="8dp" />
+
+                    <!-- Group Labels Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="earlier"
+                            android:textSize="11sp"
+                            android:textColor="@color/text_hint"
+                            android:fontFamily="sans-serif"
+                            android:gravity="center" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="prior 4"
+                            android:textSize="11sp"
+                            android:textColor="@color/text_hint"
+                            android:fontFamily="sans-serif"
+                            android:gravity="center" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="last 4"
+                            android:textSize="11sp"
+                            android:textColor="@color/text_hint"
+                            android:fontFamily="sans-serif"
+                            android:gravity="center" />
+                    </LinearLayout>
+                </LinearLayout>
             </androidx.cardview.widget.CardView>
 
-            <!-- ── Line chart ────────────────────────────────────────── -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="28dp"
-                android:paddingBottom="4dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="CUMULATIVE TIME"
-                    android:textSize="10sp"
-                    android:letterSpacing="0.3"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace" />
-
-                <TextView
-                    android:id="@+id/tvLineHint"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="pinch to zoom · drag"
-                    android:textSize="10sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tap a point to see details"
-                android:textSize="10sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="monospace"
-                android:paddingHorizontal="24dp"
-                android:paddingBottom="8dp" />
-
+            <!-- ── CARD 2: Gaps Between Events ────────────────────────── -->
             <androidx.cardview.widget.CardView
+                android:id="@+id/cardGaps"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp">
-                <com.github.mikephil.charting.charts.LineChart
-                    android:id="@+id/lineChart"
+
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="230dp"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="4dp" />
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Gaps between events"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:fontFamily="sans-serif" />
+
+                    <TextView
+                        android:id="@+id/tvGapsTakeaway"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Analyzing gaps between events..."
+                        android:textSize="13sp"
+                        android:textColor="@color/text_secondary"
+                        android:fontFamily="sans-serif"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="16dp" />
+
+                    <!-- 3 Columns Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="20dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Median gap"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+
+                            <TextView
+                                android:id="@+id/tvMedianGapVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_primary"
+                                android:fontFamily="monospace"
+                                android:paddingVertical="2dp" />
+
+                            <TextView
+                                android:id="@+id/tvMedianGapSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Longest"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+
+                            <TextView
+                                android:id="@+id/tvLongestGapVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_primary"
+                                android:fontFamily="monospace"
+                                android:paddingVertical="2dp" />
+
+                            <TextView
+                                android:id="@+id/tvLongestGapSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Right now"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+
+                            <TextView
+                                android:id="@+id/tvCurrentGapVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="—"
+                                android:textSize="18sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_primary"
+                                android:fontFamily="monospace"
+                                android:paddingVertical="2dp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="still going"
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Odds Ladder Header -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Gaps that reached"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_hint"
+                        android:fontFamily="sans-serif"
+                        android:paddingBottom="10dp" />
+
+                    <!-- Odds Row 1: 24h -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingVertical="6dp">
+
+                        <TextView
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="24h"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_secondary"
+                            android:fontFamily="monospace" />
+
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_progress_bar_track"
+                            android:layout_marginEnd="12dp">
+
+                            <View
+                                android:id="@+id/oddsBarFill1"
+                                android:layout_width="50dp"
+                                android:layout_height="6dp"
+                                android:background="@drawable/bg_progress_bar_fill" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvOddsCount1"
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="0 of 0"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_primary"
+                            android:fontFamily="monospace"
+                            android:gravity="end" />
+
+                        <TextView
+                            android:id="@+id/tvOddsCheck1"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✓"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/accent_text"
+                            android:gravity="end"
+                            android:visibility="invisible" />
+                    </LinearLayout>
+
+                    <!-- Odds Row 2: 3 days -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingVertical="6dp">
+
+                        <TextView
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="3 days"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_secondary"
+                            android:fontFamily="sans-serif" />
+
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_progress_bar_track"
+                            android:layout_marginEnd="12dp">
+
+                            <View
+                                android:id="@+id/oddsBarFill2"
+                                android:layout_width="30dp"
+                                android:layout_height="6dp"
+                                android:background="@drawable/bg_progress_bar_fill" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvOddsCount2"
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="0 of 0"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_primary"
+                            android:fontFamily="monospace"
+                            android:gravity="end" />
+
+                        <TextView
+                            android:id="@+id/tvOddsCheck2"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✓"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/accent_text"
+                            android:gravity="end"
+                            android:visibility="invisible" />
+                    </LinearLayout>
+
+                    <!-- Odds Row 3: 1 week -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingVertical="6dp">
+
+                        <TextView
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="1 week"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_secondary"
+                            android:fontFamily="sans-serif" />
+
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_progress_bar_track"
+                            android:layout_marginEnd="12dp">
+
+                            <View
+                                android:id="@+id/oddsBarFill3"
+                                android:layout_width="10dp"
+                                android:layout_height="6dp"
+                                android:background="@drawable/bg_progress_bar_fill" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvOddsCount3"
+                            android:layout_width="60dp"
+                            android:layout_height="wrap_content"
+                            android:text="0 of 0"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_primary"
+                            android:fontFamily="monospace"
+                            android:gravity="end" />
+
+                        <TextView
+                            android:id="@+id/tvOddsCheck3"
+                            android:layout_width="24dp"
+                            android:layout_height="wrap_content"
+                            android:text="✓"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/accent_text"
+                            android:gravity="end"
+                            android:visibility="invisible" />
+                    </LinearLayout>
+
+                    <!-- Footer note -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="A check means your current gap is already past it."
+                        android:textSize="11sp"
+                        android:textColor="@color/text_hint"
+                        android:fontFamily="sans-serif"
+                        android:paddingTop="12dp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ── CARD 3: When It Happens ────────────────────────────── -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardTiming"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="When it happens"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:fontFamily="sans-serif" />
+
+                    <TextView
+                        android:id="@+id/tvTimingTakeaway"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Analyzing restart times..."
+                        android:textSize="13sp"
+                        android:textColor="@color/text_secondary"
+                        android:fontFamily="sans-serif"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="14dp" />
+
+                    <!-- 7x4 Day x Time-of-Day Shaded Grid -->
+                    <LinearLayout
+                        android:id="@+id/gridContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingBottom="10dp" />
+
+                    <!-- Footer note -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Night 0 to 6, morning 6 to 12, afternoon 12 to 18, evening 18 to 24."
+                        android:textSize="11sp"
+                        android:textColor="@color/text_hint"
+                        android:fontFamily="sans-serif"
+                        android:paddingTop="4dp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- ── CARD 4: More Charts (Collapsed Expandable Section) ──── -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardMoreCharts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- Header Row (Tap to Toggle) -->
+                    <LinearLayout
+                        android:id="@+id/btnToggleMoreCharts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:padding="16dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:background="?attr/selectableItemBackground">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="More charts"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/text_primary"
+                                android:fontFamily="sans-serif" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="All gaps and distribution"
+                                android:textSize="12sp"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="sans-serif"
+                                android:layout_marginTop="2dp" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivExpandMoreCharts"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_chevron_right"
+                            android:contentDescription="Expand"
+                            app:tint="@color/text_hint"
+                            android:rotation="90" />
+                    </LinearLayout>
+
+                    <!-- Collapsible Container -->
+                    <LinearLayout
+                        android:id="@+id/moreChartsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="SESSION DURATIONS"
+                            android:textSize="12sp"
+                            android:letterSpacing="0.3"
+                            android:textColor="@color/text_hint"
+                            android:fontFamily="sans-serif"
+                            android:paddingBottom="6dp" />
+
+                        <com.github.mikephil.charting.charts.BarChart
+                            android:id="@+id/barChart"
+                            android:layout_width="match_parent"
+                            android:layout_height="200dp"
+                            android:layout_marginBottom="20dp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="LENGTH SPREAD"
+                            android:textSize="12sp"
+                            android:letterSpacing="0.3"
+                            android:textColor="@color/text_hint"
+                            android:fontFamily="sans-serif"
+                            android:paddingBottom="6dp" />
+
+                        <com.github.mikephil.charting.charts.BarChart
+                            android:id="@+id/spreadChart"
+                            android:layout_width="match_parent"
+                            android:layout_height="200dp" />
+                    </LinearLayout>
+                </LinearLayout>
             </androidx.cardview.widget.CardView>
 
         </LinearLayout>
     </ScrollView>
-
-    <!-- ── Floating detail card (overlay) ───────────────────────────────── -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/detailCard"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="24dp"
-        app:cardBackgroundColor="@color/surface_elevated"
-        app:cardCornerRadius="18dp"
-        app:cardElevation="12dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="20dp">
-
-            <!-- Top row: type badge + date -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="14dp">
-
-                <TextView
-                    android:id="@+id/tvDetailType"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary"
-                    android:fontFamily="monospace" />
-
-                <TextView
-                    android:id="@+id/tvDetailDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="11sp"
-                    android:textColor="@color/text_hint"
-                    android:fontFamily="monospace" />
-            </LinearLayout>
-
-            <!-- Session duration — big -->
-            <TextView
-                android:id="@+id/tvDetailDuration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:textColor="@color/accent"
-                android:fontFamily="monospace"
-                android:layout_marginBottom="6dp" />
-
-            <!-- Cumulative -->
-            <TextView
-                android:id="@+id/tvDetailCumulative"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="13sp"
-                android:textColor="@color/text_secondary"
-                android:fontFamily="monospace"
-                android:layout_marginBottom="14dp" />
-
-            <!-- Thin divider -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="@color/divider"
-                android:layout_marginBottom="10dp" />
-
-            <!-- Dismiss hint -->
-            <TextView
-                android:id="@+id/tvDetailHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tap to dismiss"
-                android:textSize="10sp"
-                android:textColor="@color/text_hint"
-                android:fontFamily="monospace"
-                android:gravity="center" />
-        </LinearLayout>
-    </androidx.cardview.widget.CardView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

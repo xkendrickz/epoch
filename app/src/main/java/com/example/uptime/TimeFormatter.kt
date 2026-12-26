@@ -1,4 +1,4 @@
-package com.example.epoch
+package com.example.uptime
 
 import java.time.Instant
 import java.time.LocalDateTime
@@ -10,6 +10,12 @@ object TimeFormatter {
     data class ParsedTime(
         val years: Int, val months: Int, val days: Int,
         val hours: Long, val minutes: Long, val seconds: Long
+    )
+
+    data class DisplayTimeParts(
+        val hero: String,   // "2d" or "0m" or "4h"
+        val mid: String,    // "04h 12m" or ""
+        val small: String   // "33s" or "12s"
     )
 
     fun parse(startMillis: Long, nowMillis: Long): ParsedTime {
@@ -47,13 +53,40 @@ object TimeFormatter {
         return "%02d:%02d:%02d".format(p.hours, p.minutes, p.seconds)
     }
 
-    /** Returns Y/M/D prefix, empty string if all zero */
+    /** Returns Y/M prefix, empty string if zero years/months */
     fun formatYMD(startMillis: Long, nowMillis: Long): String {
         val p = parse(startMillis, nowMillis)
         val sb = StringBuilder()
         if (p.years  > 0) sb.append("${p.years}Y  ")
         if (p.months > 0) sb.append("${p.months}M  ")
-        if (p.days   > 0) sb.append("${p.days}D")
         return sb.toString().trimEnd()
+    }
+
+    /** Formats duration into Hero (biggest unit), Mid, and Small parts */
+    fun formatTimeParts(startMillis: Long, nowMillis: Long): DisplayTimeParts {
+        if (nowMillis <= startMillis) return DisplayTimeParts("0m", "", "00s")
+        val startDt = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMillis), ZoneId.systemDefault())
+        val nowDt   = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMillis),   ZoneId.systemDefault())
+
+        val totalDays = ChronoUnit.DAYS.between(startDt, nowDt).toInt()
+        val p = parse(startMillis, nowMillis)
+
+        return when {
+            totalDays > 0 -> DisplayTimeParts(
+                hero = "${totalDays}d",
+                mid = "%02dh %02dm".format(p.hours, p.minutes),
+                small = "%02ds".format(p.seconds)
+            )
+            p.hours > 0 -> DisplayTimeParts(
+                hero = "${p.hours}h",
+                mid = "%02dm".format(p.minutes),
+                small = "%02ds".format(p.seconds)
+            )
+            else -> DisplayTimeParts(
+                hero = "${p.minutes}m",
+                mid = "",
+                small = "%02ds".format(p.seconds)
+            )
+        }
     }
 }

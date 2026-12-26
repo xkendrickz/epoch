@@ -23,6 +23,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Epoch"
+rootProject.name = "Uptime"
 include(":app")
  

@@ -1,4 +1,4 @@
-package com.example.epoch
+package com.example.uptime
 
 import org.junit.Test
 

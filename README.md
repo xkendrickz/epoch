@@ -1,4 +1,4 @@
-# Epoch — Elapsed Time Tracker
+# Uptime — Elapsed Time Tracker
 
 A minimal Android app that tracks how much time has passed since a moment that matters to you.
 
@@ -6,7 +6,7 @@ A minimal Android app that tracks how much time has passed since a moment that m
 
 ## Overview
 
-Epoch counts elapsed time from a user-defined starting point and displays it in a clean, progressive format — showing seconds first, then revealing days, months, and years only as they become relevant.
+Uptime counts elapsed time from a user-defined starting point and displays it in a clean, progressive format — showing seconds first, then revealing days, months, and years only as they become relevant.
 
 ```
 00:00:45        →   just started
